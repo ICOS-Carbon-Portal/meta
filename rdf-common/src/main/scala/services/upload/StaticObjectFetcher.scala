@@ -22,8 +22,8 @@ class StaticObjectReader(
 	metaVocab: CpmetaVocab,
 	lenses: RdfLenses,
 	pidFactory: PidFactory,
-	citer: StaticObjectReferenceProvider
-) extends CollectionReader(metaVocab, citer.getItemCitationInfo) with DobjMetaReader(vocab):
+	citer: Option[StaticObjectReferenceProvider]
+) extends CollectionReader(metaVocab, item => citer.fold(item.references)(_.getItemCitationInfo(item))) with DobjMetaReader(vocab):
 	import StatementSource.{
 		resourceHasType,
 		getSingleUri,
@@ -104,7 +104,7 @@ class StaticObjectReader(
 				parentCollections = parendColls,
 				references = References.empty
 			)
-			refs <- citer.getCitationInfo(init, docConn)
+			refs <- citer.fold(Validated.ok(init.references))(_.getCitationInfo(init, docConn))
 		yield
 			init.copy(references = refs)
 	end getExistingDataObject
@@ -141,15 +141,19 @@ class StaticObjectReader(
 					authors = Option(authors.toSeq)
 				)
 			)
-			refs <- citer.getCitationInfo(init, docConn)
+			refs <- citer.fold(Validated.ok(init.references))(_.getCitationInfo(init, docConn))
 		yield
 			init.copy(references = refs)
 
 	private def getPid(hash: Sha256Sum, format: URI, accessUrl: Option[URI])(using Envri): Option[String] =
 		if metaVocab.wdcggFormat === format then None
-		else accessUrl.filter(url => citer.externalObjs.providers.lookup(url).isDefined) match
-			case Some(url) => citer.externalObjs.getPidEager(url)
-			case None => Some(pidFactory.getPid(hash))
+		else
+			val externalLookup = for
+				url <- accessUrl
+				extObjs <- citer.map(_.externalObjs)
+				if extObjs.providers.lookup(url).isDefined
+			yield extObjs.getPidEager(url)
+			externalLookup.getOrElse(Some(pidFactory.getPid(hash)))
 
 	private def getAccessUrl(hash: Sha256Sum, spec: DataObjectSpec)(using Envri, DobjConn): Validated[Option[URI]] =
 		if metaVocab.wdcggFormat === spec.format.self.uri then

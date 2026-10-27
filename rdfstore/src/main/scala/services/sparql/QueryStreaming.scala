@@ -6,7 +6,7 @@ import akka.NotUsed
 import akka.stream.scaladsl.Source
 import akka.util.{ByteString, ByteStringBuilder}
 import org.eclipse.rdf4j.common.iteration.CloseableIteration
-import org.eclipse.rdf4j.query.{Query, QueryInterruptedException, QueryResult}
+import org.eclipse.rdf4j.query.{Dataset, Query, QueryInterruptedException, QueryResult}
 import org.eclipse.rdf4j.repository.RepositoryConnection
 
 import scala.concurrent.ExecutionContext
@@ -31,6 +31,7 @@ private[sparql] object QueryStreaming {
 
 	/**
 	 * A source that (upon materialization) opens a connection, evaluates the query and streams the serialized results.
+	 * The `dataset`, if any, overrides the dataset of the query.
 	 * The blocking I/O runs in its own async island on `dispatcher`.
 	 * `onFinish` is called once the query result and the connection have been closed (or failed to open).
 	 */
@@ -38,6 +39,7 @@ private[sparql] object QueryStreaming {
 		evaluator: QueryEvaluator[Q],
 		getConnection: () => RepositoryConnection,
 		queryStr: String,
+		dataset: Option[Dataset],
 		dispatcher: String,
 		onFinish: () => Unit
 	): Source[ByteString, NotUsed] = Source.fromMaterializer { (_, _) =>
@@ -50,6 +52,7 @@ private[sparql] object QueryStreaming {
 						try {
 							val buf = ByteStringBuilder()
 							val query = conn.prepareQuery(queryStr).asInstanceOf[Q]
+							dataset.foreach(query.setDataset)
 							QuerySession(conn, buf, evaluator.evaluate(query, buf.asOutputStream), onFinish)
 						} catch {
 							case err: Throwable =>
@@ -83,8 +86,14 @@ private[sparql] object QueryStreaming {
 		CancellingIteration(iteration)
 	}
 
+	trait ResultWriting {
+		/** Writes the next query result, or finishes the document if there are none; returns false in the latter case */
+		def writeNext(): Boolean
+		def close(): Unit
+	}
+
 	/** Writes the query results one by one; `start` is run immediately, closing the result if it fails */
-	class ResultWriting[T](res: QueryResult[T], start: => Unit, handle: T => Unit, end: () => Unit) {
+	class IteratingResultWriting[T](res: QueryResult[T], start: => Unit, handle: T => Unit, end: () => Unit) extends ResultWriting {
 		try {
 			start
 		} catch {
@@ -93,7 +102,6 @@ private[sparql] object QueryStreaming {
 				throw err
 		}
 
-		/** Writes the next query result, or finishes the document if there are none; returns false in the latter case */
 		def writeNext(): Boolean = {
 			if (res.hasNext()) {
 				handle(res.next())
@@ -107,7 +115,7 @@ private[sparql] object QueryStreaming {
 		def close(): Unit = res.close()
 	}
 
-	private class QuerySession(conn: RepositoryConnection, buf: ByteStringBuilder, writing: ResultWriting[?], onFinish: () => Unit) {
+	private class QuerySession(conn: RepositoryConnection, buf: ByteStringBuilder, writing: ResultWriting, onFinish: () => Unit) {
 		private var finished = false
 
 		def readChunk(): Option[ByteString] = {

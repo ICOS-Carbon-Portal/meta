@@ -11,18 +11,22 @@ import akka.util.ByteString
 import akka.{Done, NotUsed}
 import org.eclipse.rdf4j.query.parser.sparql.SPARQLParser
 import org.eclipse.rdf4j.query.parser.{ParsedBooleanQuery, ParsedGraphQuery, ParsedTupleQuery, ParsedQuery}
-import org.eclipse.rdf4j.query.resultio.TupleQueryResultWriterFactory
+import org.eclipse.rdf4j.query.resultio.{BooleanQueryResultWriterFactory, TupleQueryResultWriterFactory}
+import org.eclipse.rdf4j.query.resultio.sparqljson.SPARQLBooleanJSONWriterFactory
 import org.eclipse.rdf4j.query.resultio.sparqljson.SPARQLResultsJSONWriterFactory
+import org.eclipse.rdf4j.query.resultio.sparqlxml.SPARQLBooleanXMLWriterFactory
 import org.eclipse.rdf4j.query.resultio.sparqlxml.SPARQLResultsXMLWriterFactory
 import org.eclipse.rdf4j.query.resultio.text.csv.SPARQLResultsCSVWriterFactory
 import org.eclipse.rdf4j.query.resultio.text.tsv.SPARQLResultsTSVWriterFactory
-import org.eclipse.rdf4j.query.{GraphQuery, MalformedQueryException, Query, TupleQuery}
+import org.eclipse.rdf4j.query.impl.SimpleDataset
+import org.eclipse.rdf4j.query.{BooleanQuery, Dataset, GraphQuery, MalformedQueryException, Query, TupleQuery}
 import org.eclipse.rdf4j.repository.{Repository, RepositoryConnection}
 import org.eclipse.rdf4j.rio.RDFWriterFactory
 import org.eclipse.rdf4j.rio.rdfxml.RDFXMLWriterFactory
 import org.eclipse.rdf4j.rio.turtle.TurtleWriterFactory
 import se.lu.nateko.cp.meta.SparqlServerConfig
 import se.lu.nateko.cp.meta.api.{SparqlRequest, SparqlServer}
+import se.lu.nateko.cp.meta.rdfstore.SparqlDataset
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 
 import java.time.Instant
@@ -50,7 +54,7 @@ class Rdf4jSparqlServer(
 
 	def marshaller: ToResponseMarshaller[SparqlRequest] = Marshaller(
 		exeCtxt => query => Future{
-			quoter.quotaExcess(query.clientId).fold{
+			quoter.quotaExcess(query.quota).fold{
 				getSparqlingMarshallings(query)
 			}{
 				plainResponse(StatusCodes.ServiceUnavailable, _)
@@ -68,7 +72,7 @@ class Rdf4jSparqlServer(
 					graphQueryProtocolOptions.map(getQueryMarshalling(query, _))
 
 				case _: ParsedBooleanQuery =>
-					plainResponse(StatusCodes.NotImplemented, "Boolean queries are not supported yet")
+					booleanQueryProtocolOptions.map(getQueryMarshalling(query, _))
 
 				case _: ParsedQuery =>
 					plainResponse(StatusCodes.NotImplemented, "Unsupported query")
@@ -85,7 +89,7 @@ class Rdf4jSparqlServer(
 	): Marshalling[HttpResponse] = Marshalling.WithFixedContentType(
 		protocolOption.requestedResponseType,
 		() => {
-			val qquoter = quoter.getQueryQuotaManager(queryStr.clientId)
+			val qquoter = quoter.getQueryQuotaManager(queryStr.quota)
 			val errPromise = Promise[ByteString]()
 			// `errPromise` ends the response by the deadline, even for a query still waiting for admission
 			// (possibly forever, if the quota manager drops it from the queue). Ending the response cancels
@@ -98,7 +102,7 @@ class Rdf4jSparqlServer(
 				.lazyFuture(() => Future(Done)(using sparqlCtxt))
 				.flatMapConcat { _ =>
 					protocolOption.evaluator
-						.source(() => run.open(repo), queryStr.query, QueryDispatcher, run.finish)
+						.source(() => run.open(repo), queryStr.query, dataset(queryStr.dataset), QueryDispatcher, run.finish)
 				}
 				.wireTap {
 					Sink.head[ByteString].mapMaterializedValue(
@@ -129,6 +133,13 @@ class Rdf4jSparqlServer(
 			HttpResponse(entity = HttpEntity(protocolOption.responseType, entityBytes))
 		}
 	)
+	private def dataset(ds: SparqlDataset): Option[Dataset] = Option.when(!ds.isEmpty){
+		val factory = repo.getValueFactory
+		val dataset = SimpleDataset()
+		ds.defaultGraphs.foreach(uri => dataset.addDefaultGraph(factory.createIRI(uri)))
+		ds.namedGraphs.foreach(uri => dataset.addNamedGraph(factory.createIRI(uri)))
+		dataset
+	}
 end Rdf4jSparqlServer
 
 /**
@@ -180,6 +191,8 @@ object Rdf4jSparqlServer:
 
 	private val jsonSparqlWriterFactory = new SPARQLResultsJSONWriterFactory()
 	private val xmlSparqlWriterFactory = new SPARQLResultsXMLWriterFactory()
+	private val jsonBooleanWriterFactory = new SPARQLBooleanJSONWriterFactory()
+	private val xmlBooleanWriterFactory = new SPARQLBooleanXMLWriterFactory()
 	private val csvSparqlWriterFactory = new SPARQLResultsCSVWriterFactory()
 	private val tsvSparqlWriterFactory = new SPARQLResultsTSVWriterFactory()
 	private val xmlRdfWriterFactory = new RDFXMLWriterFactory()
@@ -197,7 +210,17 @@ object Rdf4jSparqlServer:
 
 		def apply(rt: ContentType, rrt: ContentType, wf: RDFWriterFactory) =
 			new ProtocolOption(rt, rrt, new GraphQueryEvaluator(wf))
+
+		def apply(rt: ContentType, rrt: ContentType, wf: BooleanQueryResultWriterFactory) =
+			new ProtocolOption(rt, rrt, new BooleanQueryEvaluator(wf))
 	}
+
+	val booleanQueryProtocolOptions: List[ProtocolOption[BooleanQuery]] =
+		ProtocolOption(jsonSparql, jsonSparql, jsonBooleanWriterFactory) ::
+		ProtocolOption(jsonSparql, ContentTypes.`application/json`, jsonBooleanWriterFactory) ::
+		ProtocolOption(xmlSparql, xmlSparql, xmlBooleanWriterFactory) ::
+		ProtocolOption(xmlSparql, xml, xmlBooleanWriterFactory) ::
+		Nil
 
 	val tupleQueryProtocolOptions: List[ProtocolOption[TupleQuery]] =
 		ProtocolOption(jsonSparql, jsonSparql, jsonSparqlWriterFactory) ::

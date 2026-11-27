@@ -395,6 +395,8 @@ The output will show the resulting changes. If `dryRun` is `true`, no actual cha
 
 ### Getting started with the back-end part
 
+Install `sbt`: follow the instructions from the [official website](https://www.scala-sbt.org/download/)
+
 - See the [infrastructure project](https://github.com/ICOS-Carbon-Portal/infrastructure) and follow the instructions to set up a Docker container with PostgreSQL for RDF log
 - Make a copy of `example.application.conf` file in the project root named `application.conf` and edit it to suit your environment. **Make sure that the "password" is the same you put in `passwords.yml` in the infrastructure project**. For some default config values, see `application.conf` in `src/main/resources/`. For deployment, make sure there is a relevant `application.conf` in the JVM's working directory.
 - To be able to upload data, duplicate `example.submitters.conf` and rename it `submitters.conf` in the project root. It lists the data submitters and which users can upload on their behalf. Replace "your.email@example.com" by your actual organization email.
@@ -410,7 +412,11 @@ Once `[INFO] Main$ ServerBinding(/127.0.0.1:9094)` is logged, **the service and 
 
 You should land on a page that says "Page not found", that's normal. Go to the [top of this README](https://github.com/ICOS-Carbon-Portal/meta#icos-carbon-portal-metadata-service) to see all available routes.
 
-If you want to speed up the next restart, run `curl -X POST http://127.0.0.1:9094/admin/switchToReadonlyMode` just before restarting. It dumps the metadata index to disk so it doesn't have to be rebuilt at startup, and switches the service to read-only mode so the dump stays up to date. Don't use it if the service still needs to accept writes, or if you're about to restart with `recreateAtStartup: true`.
+If you want to speed up the next restart, run the following command just before restarting.
+```
+curl -X POST http://127.0.0.1:9094/admin/switchToReadonlyMode
+``` 
+It dumps the metadata index to disk so it doesn't have to be rebuilt at startup, and switches the service to read-only mode so the dump stays up to date. Don't use it if the service still needs to accept writes, or if you're about to restart with `recreateAtStartup: true`.
 
 
 ### Setting up authentication/authorization for the Handle.net client HandleNetClient

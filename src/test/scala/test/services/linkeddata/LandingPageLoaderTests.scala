@@ -26,6 +26,7 @@ import se.lu.nateko.cp.meta.core.data.{
 	UriResource
 }
 import se.lu.nateko.cp.meta.core.data.JsonSupport.given
+import se.lu.nateko.cp.meta.services.citation.CitationMaker
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.services.linkeddata.LandingPageLoader
 import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab}
@@ -33,6 +34,7 @@ import se.lu.nateko.cp.meta.utils.Validated
 import se.lu.nateko.cp.meta.MetaDb
 import se.lu.nateko.cp.meta.test.TestConfig
 import se.lu.nateko.cp.meta.test.services.external.ExternalTestObjects
+import se.lu.nateko.cp.meta.test.services.sparql.regression.CitationClientDummy
 import spray.json.*
 
 import java.net.URI
@@ -67,9 +69,12 @@ class LandingPageLoaderTests extends AnyFunSpec with BeforeAndAfterAll with Even
 	private val pidFactory = HandleNetClient.PidFactory(config.dataUploadService.handle)
 	private val externalObjs = ExternalObjFetcher(ExternalProviders(Map.empty))
 
+	private def citer(externalObjs: ExternalObjFetcher = externalObjs) =
+		CitationMaker(CitationClientDummy, vocab, metaVocab, config.core, externalObjs)
+
 	private def build[T](read: LandingPageLoader => T): (T, QueryCounts) = {
 		val countingRepo = CountingRepository(repo)
-		val loader = LandingPageLoader(countingRepo, vocab, metaVocab, lenses, pidFactory, externalObjs)
+		val loader = LandingPageLoader(countingRepo, vocab, metaVocab, lenses, pidFactory, citer())
 		val result = read(loader)
 		result -> countingRepo.counts
 	}
@@ -89,7 +94,7 @@ class LandingPageLoaderTests extends AnyFunSpec with BeforeAndAfterAll with Even
 		lazy val (page, counts) = buildValidated(_.staticObject(Fixture.timeSeriesHash))
 
 		it("reads the object with the expected number of RDF-store queries") {
-			assert(counts === QueryCounts(connections = 1, statements = 53, existence = 0, sparql = 0))
+			assert(counts === QueryCounts(connections = 1, statements = 57, existence = 0, sparql = 0))
 		}
 
 		it("has the file-level metadata of the object") {
@@ -387,7 +392,7 @@ class LandingPageLoaderTests extends AnyFunSpec with BeforeAndAfterAll with Even
 
 				val providers = ExternalProviders(Map(Envri.ICOS -> Seq(ExternalTestObjects.provider("127.0.0.1"))))
 				val loader = LandingPageLoader(
-					mirrorRepo, vocab, metaVocab, lenses, pidFactory, ExternalObjFetcher(providers)
+					mirrorRepo, vocab, metaVocab, lenses, pidFactory, citer(ExternalObjFetcher(providers))
 				)
 				given PatienceConfig = PatienceConfig(Span(5, Seconds), Span(50, Millis))
 				eventually {

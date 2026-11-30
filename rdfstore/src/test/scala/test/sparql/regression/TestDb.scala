@@ -2,13 +2,13 @@ package se.lu.nateko.cp.meta.rdfstore.test.sparql.regression
 
 import scala.language.unsafeNulls
 
-import akka.Done
 import akka.actor.ActorSystem
 import akka.event.{Logging, LoggingAdapter}
 import org.apache.commons.io.FileUtils
 import org.eclipse.rdf4j.query.BindingSet
 import org.eclipse.rdf4j.repository.Repository
 import org.eclipse.rdf4j.repository.sail.SailRepository
+import org.eclipse.rdf4j.rio.RDFFormat
 import se.lu.nateko.cp.meta.api.{CloseableIterator, PidFactory, SparqlQuery}
 import se.lu.nateko.cp.meta.core.MetaCoreConfig
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
@@ -20,9 +20,7 @@ import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProvi
 import se.lu.nateko.cp.meta.test.services.citation.CitationClientDummy
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.{CpNotifyingSail, GeoIndexProvider, IndexHandler, StorageSail}
-import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Ingestion, RdfXmlFileIngester}
-import se.lu.nateko.cp.meta.instanceserver.Rdf4jInstanceServer
-import se.lu.nateko.cp.meta.utils.async.executeSequentially
+import se.lu.nateko.cp.meta.utils.rdf4j.Loading
 import se.lu.nateko.cp.meta.{LmdbConfig, RdfStorageConfig, RdfStoreEndpointConfig}
 
 import java.nio.file.{Files, Path}
@@ -120,19 +118,13 @@ private object TestRepo {
 	}
 }
 
-private def ingestTriplestore(dir: Path)(using ActorSystem, ExecutionContext): Future[Unit] = {
+private def ingestTriplestore(dir: Path)(using ActorSystem, ExecutionContext): Future[Unit] = Future {
 	val repo = SailRepository(makeSail(dir))
-
-	val ingestion =
-		given BnodeStabilizers = new BnodeStabilizers
-		val factory = repo.getValueFactory
-		executeSequentially(graphIriToFile): (uriStr, filename) =>
-			val graphIri = factory.createIRI(uriStr)
-			val server = Rdf4jInstanceServer(repo, graphIri)
-			val ingester = new RdfXmlFileIngester(s"/rdf/sparqlDbInit/$filename")
-			Ingestion.ingest(server, ingester, factory).map(_ => Done)
-
-	ingestion.map(Done => repo.shutDown())
+	repo.init()
+	graphIriToFile.foreach { (uriStr, filename) =>
+		Loading.loadResource(repo, s"/rdf/sparqlDbInit/$filename", uriStr, RDFFormat.RDFXML).get
+	}
+	repo.shutDown()
 }
 
 private def createIndex(dir: Path)(using ActorSystem, ExecutionContext): Future[IndexData] = {
@@ -151,7 +143,7 @@ private def makeSail(dir: Path)(using ExecutionContext)(using system: ActorSyste
 		lmdb = Some(LmdbConfig(tripleDbSize = 1L << 32, valueDbSize = 1L << 32, valueCacheSize = 1 << 13)),
 		path = dir.toString,
 		recreateAtStartup = false,
-		indices = metaConf.rdfStorage.indices,
+		indices = "spoc,posc,opsc",
 		disableCpIndex = false,
 		recreateCpIndexAtStartup = true,
 		endpoint = RdfStoreEndpointConfig("127.0.0.1", 0)

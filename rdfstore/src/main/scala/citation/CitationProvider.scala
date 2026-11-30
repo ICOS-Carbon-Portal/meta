@@ -11,7 +11,7 @@ import se.lu.nateko.cp.meta.api.RdfLens.{DobjConn, DocConn, GlobConn, MetaConn}
 import se.lu.nateko.cp.meta.api.{PidFactory, RdfLens, RdfLenses}
 import se.lu.nateko.cp.meta.core.MetaCoreConfig
 import se.lu.nateko.cp.meta.core.data.{CitableItem, EnvriConfigs, EnvriResolver, Licence, References, StaticCollection, StaticObject, collectionPrefix, objectPrefix}
-import se.lu.nateko.cp.meta.instanceserver.{Rdf4jInstanceServer, StatementSource}
+import se.lu.nateko.cp.meta.instanceserver.{CachingConnection, Rdf4jInstanceServer, StatementSource}
 import se.lu.nateko.cp.meta.services.citation.{CitationClient, CitationMaker, CitationStyle, RemoteCitation}
 import se.lu.nateko.cp.meta.services.upload.{StaticObjectReader, StaticObjectReferenceProvider}
 import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab}
@@ -45,12 +45,11 @@ private[rdfstore] class CitationProvider(
 
 	val metaReader = StaticObjectReader(vocab, metaVocab, lenses, pidFactory, citer)
 
-	/** The references of a resource together with its citation and licence, derived in one read.
-	  * Empty when the resource is not a citable item.
+	/** The references of a resource together with its citation and licence, derived in one read in which every
+	  * statement is fetched from the RDF store at most once. Empty when the resource is not a citable item.
 	  * The errors are only those of making the citation info, as meta reports the errors of reading the object itself.
 	  */
-	def getDerivedCitation(res: Resource): Validated[DerivedCitation] = server.access: conn ?=>
-		given GlobConn = RdfLens.global(using conn)
+	def getDerivedCitation(res: Resource): Validated[DerivedCitation] = cachedAccess:
 		getReferencesWithRemoteCitation(res).map: (references, remoteCitation) =>
 			DerivedCitation(
 				references,
@@ -83,6 +82,10 @@ private[rdfstore] class CitationProvider(
 			given Envri <- inferObjectEnvri(iri).orElse(inferCollEnvri(iri))
 			lic <- citer.getLicence(iri).result
 		yield lic
+
+	/** A read in which every statement is fetched from the RDF store at most once */
+	private def cachedAccess[T](read: GlobConn ?=> T): T = server.access: conn ?=>
+		read(using RdfLens.global(using CachingConnection(conn)))
 
 	private def getDoiCitation(res: Resource)(using GlobConn): Option[String] = toIRI(res).flatMap{iri =>
 		getStringValues(iri, metaVocab.hasDoi).headOption

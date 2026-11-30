@@ -28,13 +28,13 @@ object DerivedMetadataService:
 	def apply(citations: CitationProvider): DerivedMetadataService =
 		new DerivedMetadataService(citations.metaVocab.factory, resource =>
 			val uri = new URI(resource.stringValue)
-			val found = citations.getReferencesWithRemoteCitation(resource)
+			val found = citations.getDerivedCitation(resource)
 			found.result match
 				case None => DerivedMetadataResult(uri, "notFound", None)
-				case Some((references, remoteCitation)) =>
-					val citation = citations.getCitation(resource).orElse(references.citationString)
-					val licence = citations.getLicence(resource).orElse(references.licence)
-					val metadata = DerivedMetadata(uri, references, citation, licence, found.errors, Some(remoteCitation))
+				case Some(derived) =>
+					val metadata = DerivedMetadata(
+						uri, derived.references, derived.citationString, derived.licence, found.errors, Some(derived.remoteCitation)
+					)
 					DerivedMetadataResult(uri, "ready", Some(metadata))
 		, doi =>
 			se.lu.nateko.cp.doi.Doi.parse(doi).toOption.exists: parsed =>

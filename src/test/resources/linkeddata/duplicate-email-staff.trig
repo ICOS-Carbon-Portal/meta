@@ -42,6 +42,7 @@
 
 <http://meta.icos-cp.eu/resources/tscsv/> {
 	<https://meta.icos-cp.eu/objects/AQEBAQEBAQEBAQEBAQEBAQEB>
+		a cpmeta:DataObject ;
 		cpmeta:hasObjectSpec <http://meta.icos-cp.eu/resources/cpmeta/testTimeSeries> ;
 		cpmeta:hasSha256sum "AQEBAQEBAQEBAQEBAQEBAQEB"^^xsd:base64Binary ;
 		cpmeta:hasName "test_data.csv" ;

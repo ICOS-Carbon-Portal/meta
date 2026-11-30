@@ -126,8 +126,8 @@ class CitationDerivationTest extends AsyncFunSpec{
 		}
 
 		it("derives a licence for a data object"){
-			anyOfClass("DataObject").map{iri =>
-				assert(citer.getLicence(iri).isDefined, s"no licence derived for $iri")
+			derive("DataObject").map{(iri, metadata) =>
+				assert(metadata.licence.isDefined, s"no licence derived for $iri")
 			}
 		}
 	}

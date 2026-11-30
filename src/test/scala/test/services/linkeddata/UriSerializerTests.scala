@@ -39,7 +39,8 @@ import se.lu.nateko.cp.meta.test.TestConfig
 import se.lu.nateko.cp.meta.test.services.sparql.regression.CitationClientDummy
 
 import java.net.URI
-import scala.concurrent.Future
+import scala.concurrent.{Await, Future}
+import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
@@ -57,7 +58,10 @@ import scala.util.Using
  * silently accepted.
  *
  * Every real landing page costs the serializer exactly what it costs the loader: those URIs are
- * recognized by their shape alone, and the page is whatever the loader built. The URIs that have
+ * recognized by their shape alone, and the page is whatever the loader built. The pages of objects
+ * and collections also show the metadata derived by the RDF store, which runs in the same process
+ * and reads through the same counting view, so their counts are stated as the sum of the loader's
+ * read and the derivation (see [[derivationCounts]]). The URIs that have
  * no page of their own are recognized by probing the store instead (see [[probeCounts]]), and
  * their counts are stated as the sum of that probing and the read that follows it, so that
  * nothing is left unaccounted for.
@@ -65,16 +69,6 @@ import scala.util.Using
 class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 	private val repo = Fixture.createRepo()
-
-	/** The fixture with the objects and the collection typed, for the RDF store to derive their metadata */
-	private lazy val typedRepo = {
-		val store = Fixture.createRepo()
-		typeAs(store, Fixture.timeSeriesObject, _.dataObjectClass)
-		typeAs(store, Fixture.versionedObject, _.dataObjectClass)
-		typeAs(store, Fixture.documentObject, _.docObjectClass)
-		typeAs(store, Fixture.testCollection, _.collectionClass)
-		store
-	}
 
 	private val derivedTitles: Map[URI, String] = Map(
 		Fixture.timeSeriesObject -> "Test time series from Test station (50.0 m)",
@@ -118,7 +112,6 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	override def afterAll(): Unit = {
 		repo.shutDown()
 		sitesRepo.shutDown()
-		typedRepo.shutDown()
 		super.afterAll()
 	}
 
@@ -199,15 +192,16 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		it("falls back to serializing the data object statements as RDF") {
 			val (body, counts) =
 				renderRdf(Fixture.timeSeriesObject, MediaTypes.`text/plain`, InstanceServerSerializer.turtleContType)
-			// includes the full static object fetch for the landing page, which runs before the RDF fallback is chosen
-			assert(counts === QueryCounts(connections = 3, statements = 55, existence = 0, sparql = 0))
+			// includes the full static object fetch for the landing page, and the derivation of its metadata,
+			// which run before the RDF fallback is chosen
+			assert(counts === QueryCounts(connections = 4, statements = 114, existence = 0, sparql = 0))
 			assert(body.contains("test_data.csv"))
 		}
 
 		it("renders the data object landing page as HTML") {
 			val (page, counts) = renderLandingPage(Fixture.timeSeriesObject)
-			assert(counts === QueryCounts(connections = 1, statements = 53, existence = 0, sparql = 0))
-			assert(counts === loadLandingPage(_.staticObject(Fixture.timeSeriesHash)))
+			assert(counts === QueryCounts(connections = 2, statements = 112, existence = 0, sparql = 0))
+			assert(counts === loadLandingPage(_.staticObject(Fixture.timeSeriesHash)) + derivationCounts(Fixture.timeSeriesObject))
 			assert(heading(page) === "Test time series from Test station (50.0 m)")
 			assert(propertyText(page, "File name") === "test_data.csv")
 			assert(propertyText(page, "File size") === "12 KB (12345 bytes)")
@@ -228,7 +222,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		}
 
 		it("still renders the data object landing page when the RDF store cannot derive its metadata") {
-			val (page, _) = renderLandingPage(Fixture.timeSeriesObject, derived = derivedMetadataStub("unavailable"))
+			val (page, _) = renderLandingPage(Fixture.timeSeriesObject, derived = Some(derivedMetadataStub("unavailable")))
 			assert(heading(page) === "test_data.csv")
 			assert(propertyText(page, "File name") === "test_data.csv")
 			assert(metadataErrors(page) match {
@@ -238,12 +232,12 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		}
 
 		it("tells that the citation is being fetched while the RDF store waits for a remote citation") {
-			val (page, _) = renderLandingPage(Fixture.timeSeriesObject, derived = derivedMetadataStub("remote-pending"))
+			val (page, _) = renderLandingPage(Fixture.timeSeriesObject, derived = Some(derivedMetadataStub("remote-pending")))
 			assert(propertyText(page, "Citation") === "Fetching... try refreshing the page in a few seconds")
 		}
 
 		it("renders the error of fetching the remote citation reported by the RDF store") {
-			val (page, _) = renderLandingPage(Fixture.timeSeriesObject, derived = derivedMetadataStub("remote-failed"))
+			val (page, _) = renderLandingPage(Fixture.timeSeriesObject, derived = Some(derivedMetadataStub("remote-failed")))
 			assert(propertyText(page, "Citation") === remoteCitationError)
 		}
 
@@ -308,7 +302,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 		it("renders the version chain of a data object landing page") {
 			val (page, counts) = renderLandingPage(Fixture.versionedObject)
-			assert(counts === QueryCounts(connections = 1, statements = 58, existence = 0, sparql = 0))
+			assert(counts === QueryCounts(connections = 2, statements = 125, existence = 0, sparql = 0))
 			assert(propertyLink(page, "Previous version") === RenderedLink(
 				"View previous version",
 				"/objects/BAQEBAQEBAQEBAQEBAQEBAQE"
@@ -362,7 +356,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 		it("renders the spatiotemporal data object landing page") {
 			val (page, counts) = renderLandingPage(Fixture.spatialObject)
-			assert(counts === QueryCounts(connections = 1, statements = 26, existence = 0, sparql = 0))
+			assert(counts === QueryCounts(connections = 2, statements = 54, existence = 0, sparql = 0))
 			assert(metadataErrors(page) === Nil)
 			assert(heading(page) === "Test spatial data object")
 			assert(propertyText(page, "Description") === "Gridded test data")
@@ -387,7 +381,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 		it("returns the variable value ranges of the spatiotemporal data object as JSON") {
 			val (json, counts) = renderJson(Fixture.spatialObject)
-			assert(counts === QueryCounts(connections = 1, statements = 26, existence = 0, sparql = 0))
+			assert(counts === QueryCounts(connections = 2, statements = 54, existence = 0, sparql = 0))
 			val body = json.replaceAll("\\s", "")
 			assert(body.contains(""""minMax":[250.5,310.25]"""), body)
 			assert(!body.contains("unknown_var"))
@@ -397,7 +391,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 			val duplicateEmailRepo = Fixture.createRepoWith("/linkeddata/duplicate-email-staff.trig")
 			try {
 				// the staff member is read only for the authors of the object's citation, which the RDF store makes and reports the errors of
-				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, duplicateEmailRepo, derived = derivedMetadataStub("citation-warnings"))
+				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, duplicateEmailRepo, derived = Some(derivedMetadataStub("citation-warnings")))
 				assert(heading(page) === "Test time series from Test station (50.0 m)")
 				assert(metadataErrors(page) === citationErrors)
 			} finally {
@@ -409,9 +403,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		it("renders the warnings of making the citation in the RDF store of the same process") {
 			val duplicateEmailRepo = Fixture.createRepoWith("/linkeddata/duplicate-email-staff.trig")
 			try {
-				typeAs(duplicateEmailRepo, Fixture.timeSeriesObject, _.dataObjectClass)
-				val (derived, _) = localDerivedMetadata(duplicateEmailRepo)
-				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, duplicateEmailRepo, derived)
+				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, duplicateEmailRepo)
 				assert(heading(page) === "Test time series from Test station")
 				assert(metadataErrors(page).distinct === citationErrors)
 			} finally {
@@ -422,77 +414,33 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 	/**
 	 * The landing page reads only what it shows from the object itself; the citation, title, authors, licence and
-	 * the other references are derived by the RDF store, through a repository of its own. Here the RDF store runs in
-	 * the same process, over the same fixture, and the reads of the two are counted separately.
+	 * the other references are derived by the RDF store, in a read of its own. Here the RDF store runs in the same
+	 * process and reads the fixture through the same counting view as the page, so the counts of a landing page are
+	 * those of its loader plus those of the derivation stated here.
 	 */
 	describe("metadata derived by the RDF store for landing pages") {
-		/** Renders the page with the metadata derived from the store, returning the counts of the page and the derivation. */
-		def renderDerived(uri: Uri): (Document, QueryCounts, QueryCounts) = {
-			val (derived, derivationRepo) = localDerivedMetadata(typedRepo)
-			val (page, pageCounts) = renderLandingPage(uri, typedRepo, derived)
-			(page, pageCounts, derivationRepo.counts)
+		it("derives the metadata of a time series data object in one read of its own") {
+			assert(derivationCounts(Fixture.timeSeriesObject) === QueryCounts(connections = 1, statements = 59, existence = 0, sparql = 0))
 		}
 
-		/** The reads of each of the steps of deriving the metadata of the resource, in the order DerivedMetadataService makes them. */
-		def derivationSteps(uri: Uri): Seq[QueryCounts] = {
-			val resource = typedRepo.getValueFactory.createIRI(uri.toString)
-			def step(read: CitationProvider => Any): QueryCounts = {
-				val (citations, countingRepo) = citationProvider(typedRepo)
-				read(citations)
-				countingRepo.counts
-			}
-			Seq(
-				step(_.getReferencesWithRemoteCitation(resource)),
-				step(_.getCitation(resource)),
-				step(_.getLicence(resource))
-			)
+		it("derives the metadata of a versioned data object in one read of its own") {
+			assert(derivationCounts(Fixture.versionedObject) === QueryCounts(connections = 1, statements = 67, existence = 0, sparql = 0))
 		}
 
-		it("derives the metadata of a time series data object in reads of its own") {
-			val (page, pageCounts, derivationCounts) = renderDerived(Fixture.timeSeriesObject)
-			assert(heading(page) === "Test time series from Test station (50.0 m)")
-			assert(pageCounts === loadLandingPage(_.staticObject(Fixture.timeSeriesHash)))
-			assert(derivationCounts === QueryCounts(connections = 3, statements = 564, existence = 18, sparql = 0))
-			assert(derivationCounts === derivationSteps(Fixture.timeSeriesObject).reduce(_ + _))
+		it("derives the metadata of a document object in one read of its own") {
+			assert(derivationCounts(Fixture.documentObject) === QueryCounts(connections = 1, statements = 11, existence = 0, sparql = 0))
 		}
 
-		it("derives the references, the citation and the licence of a data object in separate reads") {
-			assert(derivationSteps(Fixture.timeSeriesObject) === Seq(
-				QueryCounts(connections = 1, statements = 279, existence = 9, sparql = 0),
-				QueryCounts(connections = 1, statements = 280, existence = 9, sparql = 0),
-				QueryCounts(connections = 1, statements = 5, existence = 0, sparql = 0)
-			))
-		}
-
-		it("derives the metadata of a versioned data object in reads of its own") {
-			val (_, pageCounts, derivationCounts) = renderDerived(Fixture.versionedObject)
-			assert(pageCounts === QueryCounts(connections = 1, statements = 58, existence = 0, sparql = 0))
-			assert(derivationCounts === QueryCounts(connections = 3, statements = 488, existence = 32, sparql = 0))
-			assert(derivationCounts === derivationSteps(Fixture.versionedObject).reduce(_ + _))
-		}
-
-		it("derives the metadata of a document object in reads of its own") {
-			val (page, pageCounts, derivationCounts) = renderDerived(Fixture.documentObject)
-			assert(heading(page) === "Test document")
-			assert(pageCounts === loadLandingPage(_.staticObject(Fixture.documentHash)))
-			assert(derivationCounts === QueryCounts(connections = 3, statements = 81, existence = 8, sparql = 0))
-			assert(derivationCounts === derivationSteps(Fixture.documentObject).reduce(_ + _))
-		}
-
-		it("derives the metadata of a collection in reads of its own") {
-			val (page, pageCounts, derivationCounts) = renderDerived(Fixture.testCollection)
-			assert(heading(page) === "Test collection")
-			assert(pageCounts === loadLandingPage(_.staticCollection(Fixture.testCollectionHash)))
-			assert(derivationCounts === QueryCounts(connections = 3, statements = 53, existence = 14, sparql = 0))
-			assert(derivationCounts === derivationSteps(Fixture.testCollection).reduce(_ + _))
+		it("derives the metadata of a collection in one read of its own") {
+			assert(derivationCounts(Fixture.testCollection) === QueryCounts(connections = 1, statements = 7, existence = 0, sparql = 0))
 		}
 	}
 
 	describe("document landing pages") {
 		it("renders the document object landing page as HTML") {
 			val (page, counts) = renderLandingPage(Fixture.documentObject)
-			assert(counts === QueryCounts(connections = 1, statements = 11, existence = 0, sparql = 0))
-			assert(counts === loadLandingPage(_.staticObject(Fixture.documentHash)))
+			assert(counts === QueryCounts(connections = 2, statements = 22, existence = 0, sparql = 0))
+			assert(counts === loadLandingPage(_.staticObject(Fixture.documentHash)) + derivationCounts(Fixture.documentObject))
 			assert(heading(page) === "Test document")
 			assert(propertyText(page, "File name") === "test_doc.pdf")
 			assert(propertyText(page, "File size") === "53 KB (54321 bytes)")
@@ -518,8 +466,8 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	describe("collection landing pages") {
 		it("renders the collection landing page as HTML") {
 			val (page, counts) = renderLandingPage(Fixture.testCollection)
-			assert(counts === QueryCounts(connections = 1, statements = 10, existence = 0, sparql = 0))
-			assert(counts === loadLandingPage(_.staticCollection(Fixture.testCollectionHash)))
+			assert(counts === QueryCounts(connections = 2, statements = 17, existence = 0, sparql = 0))
+			assert(counts === loadLandingPage(_.staticCollection(Fixture.testCollectionHash)) + derivationCounts(Fixture.testCollection))
 			assert(heading(page) === "Test collection")
 			assert(propertyText(page, "Description") === "A collection of test items")
 			assert(propertyLink(page, "Collection creator") === RenderedLink(
@@ -560,7 +508,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 		it("renders the nested collection landing page") {
 			val (page, counts) = renderLandingPage(Fixture.nestedCollection)
-			assert(counts === QueryCounts(connections = 1, statements = 10, existence = 0, sparql = 0))
+			assert(counts === QueryCounts(connections = 2, statements = 19, existence = 0, sparql = 0))
 			assert(heading(page) === "Nested collection")
 			assert(propertyLinks(page, "Part of") === Seq(RenderedLink(
 				"Test collection",
@@ -927,15 +875,19 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		serializer.fetchCustomLandingPage(Uri(uri.toString))
 	}
 
-	/** Serves the URI from a fresh counting view of the fixture, so the counts cover this route only. */
-	private def serialize(uri: Uri, store: Repository = repo, derived: DerivedMetadataClient = derivedMetadataStub("resolve")): (Route, () => QueryCounts) = {
+	/**
+	 * Serves the URI from a fresh counting view of the fixture, so the counts cover this route only. Unless other
+	 * derived metadata is given, it is derived by an RDF store in the same process reading through the same view,
+	 * so the counts cover the derivation too.
+	 */
+	private def serialize(uri: Uri, store: Repository = repo, derived: Option[DerivedMetadataClient] = None): (Route, () => QueryCounts) = {
 		val countingRepo = CountingRepository(store)
 		val serializer = new Rdf4jUriSerializer(
 			countingRepo,
 			CpVocab(countingRepo.getValueFactory),
 			CpmetaVocab(countingRepo.getValueFactory),
 			lenses,
-			derived,
+			derived.getOrElse(localDerivedMetadata(countingRepo)),
 			externalObjs,
 			config,
 			statisticsProvider
@@ -945,28 +897,20 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		get(complete(uri)) -> (() => countingRepo.counts)
 	}
 
-	/** Types the resource in its graph, as the RDF store only derives metadata for resources typed as objects or collections */
-	private def typeAs(store: Repository, uri: Uri, cls: CpmetaVocab => IRI): Unit =
-		Using.resource(store.getConnection()) { conn =>
-			val res = conn.getValueFactory.createIRI(uri.toString)
-			val graph = conn.getStatements(res, null, null).stream().findFirst().get().getContext
-			conn.add(res, RDF.TYPE, cls(CpmetaVocab(conn.getValueFactory)), graph)
-		}
-
-	/** A citation provider of the RDF store reading the store through a fresh counting view of it */
-	private def citationProvider(store: Repository): (CitationProvider, CountingRepository) = {
-		val countingRepo = CountingRepository(store)
+	/** Derived metadata from an RDF store in the same process, reading the given store */
+	private def localDerivedMetadata(store: Repository): DerivedMetadataClient = {
 		val citations = new CitationProvider(
-			countingRepo, CitationClientDummy, config.core, lenses,
+			store, CitationClientDummy, config.core, lenses,
 			PidFactory(config.dataUploadService.handle.baseUrl, config.dataUploadService.handle.prefix), externalObjs
 		)
-		citations -> countingRepo
+		DerivedMetadataClient(LocalDerivedMetadataSource(DerivedMetadataService(citations)))
 	}
 
-	/** Derived metadata from an RDF store in the same process, counting the reads the store makes to derive it */
-	private def localDerivedMetadata(store: Repository): (DerivedMetadataClient, CountingRepository) = {
-		val (citations, countingRepo) = citationProvider(store)
-		DerivedMetadataClient(LocalDerivedMetadataSource(DerivedMetadataService(citations))) -> countingRepo
+	/** What the RDF store spends deriving the metadata of the resource, read through a fresh counting view of the fixture */
+	private def derivationCounts(uri: Uri): QueryCounts = {
+		val countingRepo = CountingRepository(repo)
+		Await.result(localDerivedMetadata(countingRepo).resolve(new URI(uri.toString)), 10.seconds)
+		countingRepo.counts
 	}
 
 	/** The new read path, reading the fixture through a fresh counting view of it. */
@@ -1010,7 +954,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	}
 
 	/** Renders the page as HTML. */
-	private def renderLandingPage(uri: Uri, store: Repository = repo, derived: DerivedMetadataClient = derivedMetadataStub("resolve")): (Document, QueryCounts) = {
+	private def renderLandingPage(uri: Uri, store: Repository = repo, derived: Option[DerivedMetadataClient] = None): (Document, QueryCounts) = {
 		val (route, getCounts) = serialize(uri, store, derived)
 		val page = Get() ~> Accept(MediaTypes.`text/html`) ~> route ~> check {
 			val body = responseAs[String]

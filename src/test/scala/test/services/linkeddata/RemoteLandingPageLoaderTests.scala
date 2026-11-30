@@ -24,7 +24,7 @@ import scala.concurrent.duration.DurationInt
 import scala.util.Using
 
 class RemoteLandingPageLoaderTests extends AnyFunSpec:
-	it("builds the same metadata with the master reader over a remote RDF4J backend"):
+	it("builds the same metadata with the existing reader over a remote RDF4J backend"):
 		given system: ActorSystem = ActorSystem("RemoteLandingPageLoaderTests")
 		val dir = Files.createTempDirectory("remote-landing-pages")
 		val conf = TestConfig.metaConfig

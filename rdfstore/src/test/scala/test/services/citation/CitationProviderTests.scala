@@ -4,9 +4,11 @@ import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
 import org.eclipse.rdf4j.model.IRI
-import org.eclipse.rdf4j.repository.sail.SailRepository
 import org.scalatest.funspec.AsyncFunSpec
+import se.lu.nateko.cp.meta.api.PidFactory
+import se.lu.nateko.cp.meta.rdfstore.CitationProviderConfig
 import se.lu.nateko.cp.meta.services.citation.CitationProvider
+import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.test.TestConfig
 import se.lu.nateko.cp.meta.test.services.sparql.regression.{CitationClientDummy, TestDb}
 
@@ -19,8 +21,16 @@ class CitationProviderTests extends AsyncFunSpec {
 
 	private lazy val citer = {
 		given ActorSystem = ActorSystem("CitationProviderTests")
-		val sail = db.repo.asInstanceOf[SailRepository].getSail
-		new CitationProvider(sail, _ => CitationClientDummy, TestConfig.metaConfig)
+		val metaConf = TestConfig.metaConfig
+		val upload = metaConf.dataUploadService
+		new CitationProvider(
+			db.repo,
+			CitationClientDummy,
+			metaConf.core,
+			CitationProviderConfig.getLenses(metaConf.instanceServers, upload),
+			new PidFactory(upload.handle.baseUrl, upload.handle.prefix),
+			new ExternalObjFetcher(ExternalProviders(upload.externalProviders))
+		)
 	}
 
 	private def allOfClass(className: String): Future[Seq[IRI]] = {

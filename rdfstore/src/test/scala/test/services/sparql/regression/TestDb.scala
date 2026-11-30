@@ -19,6 +19,7 @@ import se.lu.nateko.cp.meta.rdfstore.CitationProviderConfig
 import se.lu.nateko.cp.meta.services.Rdf4jSparqlRunner
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.services.citation.{CitationClient, CitationProvider, CitationStyle}
+import se.lu.nateko.cp.meta.services.derived.DerivedTriplesService
 import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData
 import se.lu.nateko.cp.meta.services.sparql.magic.{CpNotifyingSail, GeoIndexProvider, IndexHandler, StorageSail}
 import se.lu.nateko.cp.meta.utils.async.executeSequentially
@@ -58,6 +59,8 @@ class TestDb {
 	def runSparql(query: String): Future[CloseableIterator[BindingSet]] =
 		TestRepo.runSparql(query)
 
+	def derivedTriples: DerivedTriplesService = TestRepo.sail.derivedTriples
+
 	override def finalize(): Unit = {
 		TestRepo.close()
 	}
@@ -66,7 +69,8 @@ class TestDb {
 private object TestRepo {
 	given EnvriConfigs = MetaCoreConfig.default.envriConfigs
 
-	lazy val repo = Await.result(initRepo(), Duration.Inf)
+	lazy val sail: CpNotifyingSail = Await.result(initSail(), Duration.Inf)
+	lazy val repo: Repository = SailRepository(sail)
 	private var reference_count = 0
 	private var open = false
 
@@ -78,7 +82,7 @@ private object TestRepo {
 	def runSparql(query: String): Future[CloseableIterator[BindingSet]] =
 		Future.apply(new Rdf4jSparqlRunner(repo).evaluateTupleQuery(SparqlQuery(query)))
 
-	private def initRepo(): Future[Repository] = {
+	private def initSail(): Future[CpNotifyingSail] = {
 
 		/**
 		The repo is created three times:
@@ -97,7 +101,7 @@ private object TestRepo {
 			() = sail.init()
 			_ = sail.initSparqlMagicIndex(Some(idxData))
 			() = log.info(s"TestDb init: ${System.currentTimeMillis() - start} ms")
-		yield SailRepository(sail)
+		yield sail
 	}
 
 	def checkout() = {

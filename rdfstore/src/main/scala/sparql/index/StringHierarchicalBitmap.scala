@@ -3,7 +3,7 @@ package se.lu.nateko.cp.meta.rdfstore.sparql.index
 import se.lu.nateko.cp.meta.core.algo.HierarchicalBitmap
 
 
-object StringHierarchicalBitmap:
+private[rdfstore] object StringHierarchicalBitmap:
 	import HierarchicalBitmap.*
 
 	val SpilloverThreshold = 513

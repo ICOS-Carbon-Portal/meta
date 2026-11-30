@@ -13,7 +13,7 @@ import scala.jdk.CollectionConverters.IterableHasAsScala
 import DofPatternSearch.*
 import StatsFetchPatternSearch.*
 
-class DofPatternSearch(meta: CpmetaVocab){
+private[rdfstore] class DofPatternSearch(meta: CpmetaVocab){
 
 	def find(e: TupleExpr): DofPattern = mergeProjectionPatterns(find0(e))
 
@@ -157,8 +157,8 @@ class DofPatternSearch(meta: CpmetaVocab){
 	}
 }
 
-final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
-object DistinctKeywordsExtension {
+private[rdfstore] final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
+private[rdfstore] object DistinctKeywordsExtension {
 	def unapply(expr: TupleExpr): Option[DistinctKeywordsExtension] = {
 		expr match {
 			case ext: Extension => findDistinctKeywordsBinding(ext).map(bindingName =>
@@ -181,7 +181,7 @@ object DistinctKeywordsExtension {
 	}
 }
 
-object DofPatternSearch{
+private[rdfstore] object DofPatternSearch{
 
 	def mergeProjectionPatterns(patt: DofPattern): DofPattern = patt match{
 

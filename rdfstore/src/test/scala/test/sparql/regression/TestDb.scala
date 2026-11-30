@@ -9,25 +9,26 @@ import org.apache.commons.io.FileUtils
 import org.eclipse.rdf4j.query.BindingSet
 import org.eclipse.rdf4j.repository.Repository
 import org.eclipse.rdf4j.repository.sail.SailRepository
-import se.lu.nateko.cp.doi.{Doi, DoiMeta}
 import se.lu.nateko.cp.meta.api.{CloseableIterator, PidFactory, SparqlQuery}
 import se.lu.nateko.cp.meta.core.MetaCoreConfig
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
-import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Ingestion, RdfXmlFileIngester}
-import se.lu.nateko.cp.meta.instanceserver.Rdf4jInstanceServer
 import se.lu.nateko.cp.meta.api.RdfLensesConfig
+import se.lu.nateko.cp.meta.rdfstore.DerivedMetadataService
+import se.lu.nateko.cp.meta.rdfstore.citation.CitationProvider
 import se.lu.nateko.cp.meta.services.Rdf4jSparqlRunner
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
-import se.lu.nateko.cp.meta.rdfstore.citation.CitationProvider
-import se.lu.nateko.cp.meta.services.citation.{CitationClient, CitationStyle}
+import se.lu.nateko.cp.meta.test.services.citation.CitationClientDummy
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.{CpNotifyingSail, GeoIndexProvider, IndexHandler, StorageSail}
+import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Ingestion, RdfXmlFileIngester}
+import se.lu.nateko.cp.meta.instanceserver.Rdf4jInstanceServer
 import se.lu.nateko.cp.meta.utils.async.executeSequentially
-import se.lu.nateko.cp.meta.{LmdbConfig, RdfStorageConfig}
+import se.lu.nateko.cp.meta.{LmdbConfig, RdfStorageConfig, RdfStoreEndpointConfig}
 
 import java.nio.file.{Files, Path}
 import scala.concurrent.duration.Duration
 import scala.concurrent.{Await, ExecutionContext, Future}
+
 
 private val graphIriToFile = Seq(
 	"atmprodcsv",
@@ -49,6 +50,7 @@ private val graphIriToFile = Seq(
 	("http://meta.icos-cp.eu/ontologies/stationentry/" -> "stationEntry.owl") +
 	("http://meta.icos-cp.eu/collections/" -> "collections.rdf") +
 	("http://meta.icos-cp.eu/documents/" -> "icosdocs.rdf")
+
 
 private val metaConf = se.lu.nateko.cp.meta.test.RdfTestConfig.metaConfig
 
@@ -151,7 +153,8 @@ private def makeSail(dir: Path)(using ExecutionContext)(using system: ActorSyste
 		recreateAtStartup = false,
 		indices = metaConf.rdfStorage.indices,
 		disableCpIndex = false,
-		recreateCpIndexAtStartup = true
+		recreateCpIndexAtStartup = true,
+		endpoint = RdfStoreEndpointConfig("127.0.0.1", 0)
 	)
 
 	val (freshInit, base) = StorageSail.apply(rdfConf)
@@ -170,11 +173,7 @@ private def makeSail(dir: Path)(using ExecutionContext)(using system: ActorSyste
 		new PidFactory(upload.handle.baseUrl, upload.handle.prefix),
 		new ExternalObjFetcher(ExternalProviders(upload.externalProviders))
 	)
-	import TestRepo.given
-	CpNotifyingSail(base, idxFactories, citer)
-}
 
-object CitationClientDummy extends CitationClient {
-	override def getCitation(doi: Doi, citationStyle: CitationStyle) = Future.successful("dummy citation string")
-	override def getDoiMeta(doi: Doi) = Future.successful(DoiMeta(Doi("dummy", "doi")))
+	import TestRepo.given
+	CpNotifyingSail(base, idxFactories, citer, DerivedMetadataService(citer))
 }

@@ -11,7 +11,7 @@ import se.lu.nateko.cp.meta.services.CpVocab
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
-class Filtering(data: IndexData, geo: Future[GeoIndex]) {
+private[rdfstore] class Filtering(data: IndexData, geo: Future[GeoIndex]) {
 	import data.{objs, idLookup}
 
 	def apply(filter: Filter): Option[ImmutableRoaringBitmap] = filter match {

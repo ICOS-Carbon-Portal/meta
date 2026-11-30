@@ -161,8 +161,12 @@ case class RdfStorageConfig(
 	recreateAtStartup: Boolean,
 	indices: String,
 	disableCpIndex: Boolean,
-	recreateCpIndexAtStartup: Boolean
+	recreateCpIndexAtStartup: Boolean,
+	endpoint: RdfStoreEndpointConfig
 )
+
+/** Where the RDF store, started by meta, serves its SPARQL endpoint */
+case class RdfStoreEndpointConfig(httpBindInterface: String, port: Int)
 
 case class LmdbConfig(tripleDbSize: Long, valueDbSize: Long, valueCacheSize: Int)
 
@@ -243,7 +247,8 @@ object ConfigLoader extends CommonJsonSupport:
 	given RootJsonFormat[LabelingServiceConfig] = jsonFormat10(LabelingServiceConfig.apply)
 	given RootJsonFormat[SparqlServerConfig] = jsonFormat8(SparqlServerConfig.apply)
 	given RootJsonFormat[LmdbConfig] = jsonFormat3(LmdbConfig.apply)
-	given RootJsonFormat[RdfStorageConfig] = jsonFormat6(RdfStorageConfig.apply)
+	given RootJsonFormat[RdfStoreEndpointConfig] = jsonFormat2(RdfStoreEndpointConfig.apply)
+	given RootJsonFormat[RdfStorageConfig] = jsonFormat7(RdfStorageConfig.apply)
 	given RootJsonFormat[DoiMemberConfig] = jsonFormat3(DoiMemberConfig.apply)
 	given RootJsonFormat[DoiConfig] = jsonFormat2(DoiConfig.apply)
 	given RootJsonFormat[CitationConfig] = jsonFormat4(CitationConfig.apply)

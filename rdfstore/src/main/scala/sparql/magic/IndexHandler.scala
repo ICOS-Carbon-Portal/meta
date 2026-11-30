@@ -55,7 +55,7 @@ import scala.concurrent.{ExecutionContext, Future}
 import scala.reflect.ClassTag
 import scala.util.{Failure, Success}
 
-class IndexHandler(scheduler: Scheduler)(using ExecutionContext):
+private[rdfstore] class IndexHandler(scheduler: Scheduler)(using ExecutionContext):
 
 	def getListener(
 		sail: Sail,
@@ -86,7 +86,7 @@ class IndexHandler(scheduler: Scheduler)(using ExecutionContext):
 
 end IndexHandler
 
-object IndexHandler{
+private[rdfstore] object IndexHandler{
 	import scala.concurrent.ExecutionContext.Implicits.global
 	//import com.esotericsoftware.minlog.Log
 	//Log.DEBUG()
@@ -156,7 +156,7 @@ object IndexHandler{
 
 }
 
-object EnvriSerializer extends Serializer[Envri]:
+private[rdfstore] object EnvriSerializer extends Serializer[Envri]:
 	override def write(kryo: Kryo, output: Output, envri: Envri): Unit =
 		output.writeInt(envri.ordinal)
 
@@ -164,7 +164,7 @@ object EnvriSerializer extends Serializer[Envri]:
 		Envri.fromOrdinal(input.readInt())
 
 
-object RoaringSerializer extends Serializer[MutableRoaringBitmap] {
+private[rdfstore] object RoaringSerializer extends Serializer[MutableRoaringBitmap] {
 	override def write(kryo: Kryo, output: Output, bitmap: MutableRoaringBitmap): Unit =
 		bitmap.serialize(new KryoDataOutput(output))
 
@@ -175,7 +175,7 @@ object RoaringSerializer extends Serializer[MutableRoaringBitmap] {
 	}
 }
 
-object Sha256HashSerializer extends Serializer[Sha256Sum] {
+private[rdfstore] object Sha256HashSerializer extends Serializer[Sha256Sum] {
 	private val arrSer: Serializer[Array[Byte]] = new ByteArraySerializer()
 
 	override def write(kryo: Kryo, output: Output, hash: Sha256Sum): Unit =
@@ -187,7 +187,7 @@ object Sha256HashSerializer extends Serializer[Sha256Sum] {
 	}
 }
 
-object IndexDataSerializer extends Serializer[IndexData]:
+private[rdfstore] object IndexDataSerializer extends Serializer[IndexData]:
 	override def write(kryo: Kryo, output: Output, data: IndexData): Unit =
 		output.writeInt(data.objs.size)
 
@@ -272,7 +272,7 @@ object IndexDataSerializer extends Serializer[IndexData]:
 
 end IndexDataSerializer
 
-class ObjEntrySerializer(prefixIndex: IndexedSeq[String]) extends Serializer[ObjEntry]:
+private[rdfstore] class ObjEntrySerializer(prefixIndex: IndexedSeq[String]) extends Serializer[ObjEntry]:
 
 	override def write(kryo: Kryo, output: Output, obj: ObjEntry): Unit =
 		kryo.writeObject(output, obj.hash)
@@ -319,7 +319,7 @@ class ObjEntrySerializer(prefixIndex: IndexedSeq[String]) extends Serializer[Obj
 
 end ObjEntrySerializer
 
-object HierarchicalBitmapSerializer extends Serializer[HierarchicalBitmap[?]]:
+private[rdfstore] object HierarchicalBitmapSerializer extends Serializer[HierarchicalBitmap[?]]:
 
 	override def write(kryo: Kryo, output: Output, bitmap: HierarchicalBitmap[?]): Unit =
 		bitmap.serialize(new KryoDataOutput(output), kryo.writeObject(output, _))
@@ -331,27 +331,27 @@ object HierarchicalBitmapSerializer extends Serializer[HierarchicalBitmap[?]]:
 		)
 
 
-object IriSerializer extends Serializer[IRI]:
+private[rdfstore] object IriSerializer extends Serializer[IRI]:
 	override def write(kryo: Kryo, output: Output, iri: IRI): Unit =
 		output.writeString(iri.stringValue())
 
 	override def read(kryo: Kryo, input: Input, tpe: Class[? <: IRI]): IRI =
 		Values.iri(input.readString())
 
-class IndexedIriWriter(index: Map[IRI, Int]) extends Serializer[IRI]:
+private[rdfstore] class IndexedIriWriter(index: Map[IRI, Int]) extends Serializer[IRI]:
 	override def read(kryo: Kryo, input: Input, tpe: Class[? <: IRI]): IRI = ???
 	override def write(kryo: Kryo, output: Output, iri: IRI): Unit =
 		val idx = if iri == null then -1 else index(iri)
 		output.writeInt(idx)
 
-class IndexedIriReader(index: IndexedSeq[IRI]) extends Serializer[IRI]:
+private[rdfstore] class IndexedIriReader(index: IndexedSeq[IRI]) extends Serializer[IRI]:
 	override def write(kryo: Kryo, output: Output, iri: IRI): Unit = ???
 	override def read(kryo: Kryo, input: Input, tpe: Class[? <: IRI]): IRI =
 		val idx = input.readInt()
 		if idx < 0 then null else index(idx)
 
 
-class MapSerializer[T <: collection.Map[?,?]](buildr: IterableOnce[(Object,Object)] => T) extends Serializer[T]{
+private[rdfstore] class MapSerializer[T <: collection.Map[?,?]](buildr: IterableOnce[(Object,Object)] => T) extends Serializer[T]{
 	override def write(kryo: Kryo, output: Output, m: T): Unit =
 		kryo.writeObject(output, m.iterator.map(_.toArray).toArray)
 
@@ -361,15 +361,15 @@ class MapSerializer[T <: collection.Map[?,?]](buildr: IterableOnce[(Object,Objec
 	}
 }
 
-object HashmapSerializer extends MapSerializer[HashMap[?,?]](HashMap.from)
-object AnyRefMapSerializer extends MapSerializer[AnyRefMap[?,?]](AnyRefMap.from)
+private[rdfstore] object HashmapSerializer extends MapSerializer[HashMap[?,?]](HashMap.from)
+private[rdfstore] object AnyRefMapSerializer extends MapSerializer[AnyRefMap[?,?]](AnyRefMap.from)
 
-class SingletonSerializer[T <: Singleton](s: T) extends Serializer[T]{
+private[rdfstore] class SingletonSerializer[T <: Singleton](s: T) extends Serializer[T]{
 	override def write(kryo: Kryo, output: Output, s: T): Unit = {}
 	override def read(kryo: Kryo, input: Input, tpe: Class[? <: T]): T = s
 }
 
-object GeoSerializer:
+private[rdfstore] object GeoSerializer:
 	def register(kryo: Kryo, objs: IndexedSeq[ObjEntry]): Unit =
 		val geos = HashMap.empty[Int, Geo[?]]
 		val ser = GeoSerializer(geos)
@@ -386,7 +386,7 @@ object GeoSerializer:
 		regGeo(SamplingHeightHierarchicalBitmap.SamplingHeightGeo(objs))
 		kryo.register(classOf[HierarchicalBitmap.Geo[?]], ser)
 
-class GeoSerializer private(geos: HashMap[Int, Geo[?]]) extends Serializer[Geo[?]]:
+private[rdfstore] class GeoSerializer private(geos: HashMap[Int, Geo[?]]) extends Serializer[Geo[?]]:
 
 	override def write(kryo: Kryo, output: Output, geo: Geo[?]): Unit =
 		kryo.writeClass(output, geo.getClass)
@@ -395,7 +395,7 @@ class GeoSerializer private(geos: HashMap[Int, Geo[?]]) extends Serializer[Geo[?
 		val geoReg = kryo.readClass(input)
 		geos.getOrElse(geoReg.getId, throw IllegalArgumentException(s"Unknown Geo class: $geoReg"))
 
-object OrderingSerializer:
+private[rdfstore] object OrderingSerializer:
 	def register(kryo: Kryo): Unit =
 		val ords = HashMap.empty[Int, Ordering[?]]
 		val ser = OrderingSerializer(ords)
@@ -408,7 +408,7 @@ object OrderingSerializer:
 		regOrd(scala.math.Ordering.Float.IeeeOrdering)
 		kryo.register(classOf[scala.math.Ordering[?]], ser)
 
-class OrderingSerializer private(ords: HashMap[Int, Ordering[?]]) extends Serializer[Ordering[?]]:
+private[rdfstore] class OrderingSerializer private(ords: HashMap[Int, Ordering[?]]) extends Serializer[Ordering[?]]:
 
 	override def write(kryo: Kryo, output: Output, ord: Ordering[?]): Unit =
 		kryo.writeClass(output, ord.getClass)
@@ -417,7 +417,7 @@ class OrderingSerializer private(ords: HashMap[Int, Ordering[?]]) extends Serial
 		val ordReg = kryo.readClass(input)
 		ords.getOrElse(ordReg.getId, throw IllegalArgumentException(s"Unknown Ordering class: $ordReg"))
 
-object OptionSerializer extends Serializer[Option[?]]:
+private[rdfstore] object OptionSerializer extends Serializer[Option[?]]:
 
 	def register(kryo: Kryo) =
 		kryo.register(classOf[Option[?]], OptionSerializer)
@@ -435,7 +435,7 @@ object OptionSerializer extends Serializer[Option[?]]:
 		else None
 
 
-object StatKeySerializer extends Serializer[StatKey]:
+private[rdfstore] object StatKeySerializer extends Serializer[StatKey]:
 
 	override def write(kryo: Kryo, output: Output, key: StatKey): Unit =
 		kryo.writeObject(output, key.spec)

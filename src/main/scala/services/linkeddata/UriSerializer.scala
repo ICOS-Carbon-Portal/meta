@@ -25,8 +25,8 @@ import se.lu.nateko.cp.meta.core.data.JsonSupport.given
 import se.lu.nateko.cp.meta.core.data.*
 import se.lu.nateko.cp.meta.services.CpVocab
 import se.lu.nateko.cp.meta.services.MetadataException
-import se.lu.nateko.cp.meta.services.citation.CitationMaker
-import se.lu.nateko.cp.meta.services.citation.PlainDoiCiter
+import se.lu.nateko.cp.meta.services.citation.{CitationMaker, PlainDoiCiter}
+import se.lu.nateko.cp.meta.api.WithRemoteCitation
 import se.lu.nateko.cp.meta.services.external.ExternalObjFetcher
 import se.lu.nateko.cp.meta.services.upload.PageContentMarshalling
 import se.lu.nateko.cp.meta.utils.Validated
@@ -41,8 +41,8 @@ import se.lu.nateko.cp.meta.services.CpmetaVocab
 
 trait UriSerializer {
 	def marshaller: ToResponseMarshaller[Uri]
-	def fetchStaticObject(uri: Uri): Validated[StaticObject]
-	def fetchStaticCollection(uri: Uri): Validated[StaticCollection]
+	def fetchStaticObject(uri: Uri): Future[Validated[StaticObject]]
+	def fetchStaticCollection(uri: Uri): Future[Validated[StaticCollection]]
 	def fetchCustomLandingPage(uri: Uri): Validated[Option[JavaUri]]
 }
 
@@ -92,11 +92,13 @@ class Rdf4jUriSerializer(
 	import InstanceServerSerializer.statementIterMarshaller
 	import Rdf4jUriSerializer.*
 	import UriSerializer.*
+	private given ExecutionContext = system.dispatcher
+
 	private val pidFactory = new api.HandleNetClient.PidFactory(config.dataUploadService.handle)
 	private val citer = new CitationMaker(doiCiter, vocab, metaVocab, config.core, externalObjs)
 	private val landingPageLoader = new LandingPageLoader(repo, vocab, metaVocab, lenses, pidFactory, citer)
 	private val pageContentMarshalling =
-		new PageContentMarshalling(config.core.handleProxies, statisticsProvider, externalObjs.providers, citer)
+		new PageContentMarshalling(config.core.handleProxies, statisticsProvider, externalObjs.providers)
 
 	private val rdfMarshaller: ToResponseMarshaller[Uri] = statementIterMarshaller
 		.compose(uri => () => getStatementsIter(uri, repo))
@@ -111,21 +113,34 @@ class Rdf4jUriSerializer(
 		),
 		rdfMarshaller
 	)
-	def fetchStaticObject(uri: Uri): Validated[StaticObject] = uri.path match
-		case Hash.Object(hash) =>
-			given Envri = inferEnvri(uri)
-			landingPageLoader.staticObject(hash)
-		case _ => Validated.error(s"URI $uri does not have the shape of a data/document object URI")
-	def fetchStaticCollection(uri: Uri): Validated[StaticCollection] = uri.path match
-		case Hash.Collection(hash) =>
-			given Envri = inferEnvri(uri)
-			landingPageLoader.staticCollection(hash)
-		case _ => Validated.error(s"URI $uri does not have the shape of a collection URI")
+	def fetchStaticObject(uri: Uri): Future[Validated[StaticObject]] =
+		Future.successful(readStaticObject(uri).map(_.item))
+	def fetchStaticCollection(uri: Uri): Future[Validated[StaticCollection]] =
+		Future.successful(readStaticCollection(uri).map(_.item))
 	def fetchCustomLandingPage(uri: Uri): Validated[Option[JavaUri]] = uri.path match
 		case Hash.Object(hash) =>
 			given Envri = inferEnvri(uri)
 			landingPageLoader.customLandingPage(hash)
 		case _ => Validated.error(s"URI $uri does not have the shape of a data/document object URI")
+
+	/** The object with its citation, read together, and the status of its citation from a DOI or an external repository */
+	private def readStaticObject(uri: Uri): Validated[WithRemoteCitation[StaticObject]] = uri.path match
+		case Hash.Object(hash) =>
+			given Envri = inferEnvri(uri)
+			landingPageLoader.staticObject(hash).map(obj => WithRemoteCitation(obj, citer.remoteCitation(obj)))
+		case _ => Validated.error(s"URI $uri does not have the shape of a data/document object URI")
+
+	private def readStaticCollection(uri: Uri): Validated[WithRemoteCitation[StaticCollection]] = uri.path match
+		case Hash.Collection(hash) =>
+			given Envri = inferEnvri(uri)
+			landingPageLoader.staticCollection(hash).map(coll => WithRemoteCitation(coll, citer.remoteCitation(coll)))
+		case _ => Validated.error(s"URI $uri does not have the shape of a collection URI")
+
+	private def fetchStaticObjectPage(uri: Uri): Future[Validated[WithRemoteCitation[StaticObject]]] =
+		Future.successful(readStaticObject(uri))
+
+	private def fetchStaticCollectionPage(uri: Uri): Future[Validated[WithRemoteCitation[StaticCollection]]] =
+		Future.successful(readStaticCollection(uri))
 
 	private def getDefaultHtml(uri: Uri)(charset: HttpCharset): HttpResponse =
 		given envri: Envri = inferEnvri(uri)
@@ -178,12 +193,12 @@ class Rdf4jUriSerializer(
 			)
 
 		uri.path match
-			case Hash.Object(hash) =>
+			case Hash.Object(_) =>
 				given CpVocab = vocab
-				pageContentMarshalling.staticObjectMarshaller(() => landingPageLoader.staticObject(hash))
+				pageContentMarshalling.staticObjectMarshaller(() => fetchStaticObjectPage(uri))
 
-			case Hash.Collection(hash) =>
-				pageContentMarshalling.staticCollectionMarshaller(() => landingPageLoader.staticCollection(hash))
+			case Hash.Collection(_) =>
+				pageContentMarshalling.staticCollectionMarshaller(() => fetchStaticCollectionPage(uri))
 
 			case UriPath("resources", "stations", stId) => resourceMarshallings(
 				stId, "station", landingPageLoader.station,

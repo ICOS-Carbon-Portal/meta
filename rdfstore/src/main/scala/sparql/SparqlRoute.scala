@@ -28,7 +28,7 @@ import java.util.concurrent.CancellationException
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Random
 
-object SparqlRoute:
+private[rdfstore] object SparqlRoute:
 
 	val X_Cache_Status = "X-Cache-Status"
 
@@ -154,7 +154,7 @@ object SparqlRoute:
 
 end SparqlRoute
 
-class SparqlCache(maxCacheableQuerySize: Int)(using system: ActorSystem):
+private[rdfstore] class SparqlCache(maxCacheableQuerySize: Int)(using system: ActorSystem):
 	import system.dispatcher
 	private val inner = LfuCache.apply[Sha256Sum, RouteResult]
 

@@ -9,7 +9,7 @@ import scala.collection.IndexedSeq
  * Factory for HierarchivalBitmap[Float] suitable for representing air/water sampling heights
  * between -3000 and 3000 with precision of 0.001. Assumes limited number of discrete heights.
 */
-object SamplingHeightHierarchicalBitmap{
+private[rdfstore] object SamplingHeightHierarchicalBitmap{
 	import HierarchicalBitmap.*
 
 	val SpilloverThreshold = 513

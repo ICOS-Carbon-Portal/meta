@@ -27,7 +27,7 @@ import scala.jdk.CollectionConverters.IteratorHasAsJava
 import scala.jdk.CollectionConverters.IteratorHasAsScala
 
 
-class CpEvaluationStrategyFactory(
+private[rdfstore] class CpEvaluationStrategyFactory(
 	fedResolver: FederatedServiceResolver,
 	index: CpIndex,
 	enricher: StatementsEnricher,

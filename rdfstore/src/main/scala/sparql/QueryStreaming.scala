@@ -6,7 +6,7 @@ import akka.NotUsed
 import akka.stream.scaladsl.Source
 import akka.util.{ByteString, ByteStringBuilder}
 import org.eclipse.rdf4j.common.iteration.CloseableIteration
-import org.eclipse.rdf4j.query.{Query, QueryInterruptedException, QueryResult}
+import org.eclipse.rdf4j.query.{Dataset, Query, QueryInterruptedException, QueryResult}
 import org.eclipse.rdf4j.repository.RepositoryConnection
 
 import scala.concurrent.ExecutionContext
@@ -33,13 +33,15 @@ private[sparql] object QueryStreaming {
 	 * A source that (upon materialization) opens a connection, evaluates the query and streams the serialized results.
 	 * The blocking I/O runs in its own async island on `dispatcher`.
 	 * `onFinish` is called once the query result and the connection have been closed (or failed to open).
+	 * `dataset`, if any, overrides the dataset of the query.
 	 */
 	def source[Q <: Query](
 		evaluator: QueryEvaluator[Q],
 		getConnection: () => RepositoryConnection,
 		queryStr: String,
 		dispatcher: String,
-		onFinish: () => Unit
+		onFinish: () => Unit,
+		dataset: Option[Dataset] = None
 	): Source[ByteString, NotUsed] = Source.fromMaterializer { (_, _) =>
 		val cancellation = QueryCancellation()
 		Source.unfoldResource[ByteString, QuerySession](
@@ -50,6 +52,7 @@ private[sparql] object QueryStreaming {
 						try {
 							val buf = ByteStringBuilder()
 							val query = conn.prepareQuery(queryStr).asInstanceOf[Q]
+							dataset.foreach(query.setDataset)
 							QuerySession(conn, buf, evaluator.evaluate(query, buf.asOutputStream), onFinish)
 						} catch {
 							case err: Throwable =>

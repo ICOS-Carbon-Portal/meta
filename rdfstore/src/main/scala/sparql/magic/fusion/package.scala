@@ -6,9 +6,9 @@ import org.eclipse.rdf4j.query.algebra.*
 
 import scala.annotation.tailrec
 
-def splitTriple(sp: StatementPattern) = (sp.getSubjectVar, sp.getPredicateVar, sp.getObjectVar)
+private[rdfstore] def splitTriple(sp: StatementPattern) = (sp.getSubjectVar, sp.getPredicateVar, sp.getObjectVar)
 
-def highestJoinOnlyAncestor(node: QueryModelNode): Option[Join] = {
+private[rdfstore] def highestJoinOnlyAncestor(node: QueryModelNode): Option[Join] = {
 	def strict(node: QueryModelNode): Option[Join] = node match {
 		case join: Join =>
 			strict(join.getParentNode).orElse(Some(join))
@@ -17,7 +17,7 @@ def highestJoinOnlyAncestor(node: QueryModelNode): Option[Join] = {
 	strict(node.getParentNode)
 }
 
-def highestAncestorInSameQuery(node: QueryModelNode): Option[QueryModelNode] = {
+private[rdfstore] def highestAncestorInSameQuery(node: QueryModelNode): Option[QueryModelNode] = {
 	def strict(node: QueryModelNode): Option[QueryModelNode] = node match {
 		case _: Extension | _: Filter | _: Join | _: Order =>
 			highestAncestorInSameQuery(node.getParentNode).orElse(Some(node))
@@ -26,7 +26,7 @@ def highestAncestorInSameQuery(node: QueryModelNode): Option[QueryModelNode] = {
 	strict(node.getParentNode).orElse(strict(node))
 }
 
-def earlierEvaluatedNodesInSameQuery(node: QueryModelNode): Seq[TupleExpr] = node.getParentNode match {
+private[rdfstore] def earlierEvaluatedNodesInSameQuery(node: QueryModelNode): Seq[TupleExpr] = node.getParentNode match {
 	case binop: BinaryTupleOperator =>
 		if(binop.getRightArg eq node) binop.getLeftArg +: earlierEvaluatedNodesInSameQuery(binop)
 		else Seq.empty
@@ -37,24 +37,24 @@ def earlierEvaluatedNodesInSameQuery(node: QueryModelNode): Seq[TupleExpr] = nod
 	case _ => Seq.empty
 }
 
-def areWithinCommonJoin(nodes: Seq[QueryModelNode]): Boolean = {
+private[rdfstore] def areWithinCommonJoin(nodes: Seq[QueryModelNode]): Boolean = {
 	val joins = nodes.flatMap(highestJoinOnlyAncestor)
 	joins.length == nodes.length && joins.distinct.length == 1
 }
 
-def areWithinSameQuery(nodes: Seq[QueryModelNode]): Boolean = {
+private[rdfstore] def areWithinSameQuery(nodes: Seq[QueryModelNode]): Boolean = {
 	val joins = nodes.flatMap(highestAncestorInSameQuery)
 	joins.length == nodes.length && joins.distinct.length == 1
 }
 
-def areSiblings(n1: QueryModelNode, n2: QueryModelNode): Boolean = {
+private[rdfstore] def areSiblings(n1: QueryModelNode, n2: QueryModelNode): Boolean = {
 	n1 != null && n2 != null && (n1 ne n2) && {
 		val p1 = n1.getParentNode
 		p1 != null && (p1 eq n2.getParentNode)
 	}
 }
 
-def weightedNodeDepth(node: QueryModelNode): Int = {
+private[rdfstore] def weightedNodeDepth(node: QueryModelNode): Int = {
 	var res = -1
 	var ancestor = node
 	while(ancestor != null){
@@ -68,7 +68,7 @@ def weightedNodeDepth(node: QueryModelNode): Int = {
 }
 
 @tailrec
-def treeTop(anyNode: QueryModelNode): QueryModelNode = {
+private[rdfstore] def treeTop(anyNode: QueryModelNode): QueryModelNode = {
 	val parent = anyNode.getParentNode
 	if(parent == null) anyNode else treeTop(parent)
 }

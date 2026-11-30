@@ -6,7 +6,7 @@ import akka.NotUsed
 import akka.stream.scaladsl.Source
 import akka.util.ByteString
 import org.eclipse.rdf4j.query.resultio.TupleQueryResultWriterFactory
-import org.eclipse.rdf4j.query.{GraphQuery, Query, TupleQuery}
+import org.eclipse.rdf4j.query.{Dataset, GraphQuery, Query, TupleQuery}
 import org.eclipse.rdf4j.repository.RepositoryConnection
 import org.eclipse.rdf4j.rio.RDFWriterFactory
 
@@ -14,7 +14,7 @@ import java.io.OutputStream
 
 import QueryStreaming.ResultWriting
 
-trait QueryEvaluator[Q <: Query] {
+private[rdfstore] trait QueryEvaluator[Q <: Query] {
 	def evaluate(query: Q, os: OutputStream): ResultWriting[?]
 
 	/** See QueryStreaming.source */
@@ -22,11 +22,12 @@ trait QueryEvaluator[Q <: Query] {
 		getConnection: () => RepositoryConnection,
 		queryStr: String,
 		dispatcher: String,
-		onFinish: () => Unit
-	): Source[ByteString, NotUsed] = QueryStreaming.source(this, getConnection, queryStr, dispatcher, onFinish)
+		onFinish: () => Unit,
+		dataset: Option[Dataset] = None
+	): Source[ByteString, NotUsed] = QueryStreaming.source(this, getConnection, queryStr, dispatcher, onFinish, dataset)
 }
 
-class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvaluator[TupleQuery] {
+private[rdfstore] class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvaluator[TupleQuery] {
 
 	override def evaluate(query: TupleQuery, os: OutputStream): ResultWriting[?] = {
 		val resultWriter = wf.getWriter(os)
@@ -36,7 +37,7 @@ class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvalua
 }
 
 
-class GraphQueryEvaluator(wf: RDFWriterFactory) extends QueryEvaluator[GraphQuery] {
+private[rdfstore] class GraphQueryEvaluator(wf: RDFWriterFactory) extends QueryEvaluator[GraphQuery] {
 
 	override def evaluate(query: GraphQuery, os: OutputStream): ResultWriting[?] = {
 		val resultWriter = wf.getWriter(os)

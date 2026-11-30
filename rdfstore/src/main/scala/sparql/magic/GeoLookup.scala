@@ -14,7 +14,7 @@ import se.lu.nateko.cp.meta.services.upload.StaticObjectReader
 import se.lu.nateko.cp.meta.utils.JtsGeoFactory
 import se.lu.nateko.cp.meta.utils.rdf4j.Rdf4jStatement
 
-class GeoLookup(staticObjReader: StaticObjectReader)(using conn: GlobConn):
+private[rdfstore] class GeoLookup(staticObjReader: StaticObjectReader)(using conn: GlobConn):
 	val metaVocab = staticObjReader.metaVocab
 	val reader = GeoJsonReader()
 
@@ -65,7 +65,7 @@ class GeoLookup(staticObjReader: StaticObjectReader)(using conn: GlobConn):
 			.toMap
 end GeoLookup
 
-object GeoLookup:
+private[rdfstore] object GeoLookup:
 
 	def getClusterId(geom: Geometry): String =
 		Md5Sum.ofStringBytes(geom.toString()).toString

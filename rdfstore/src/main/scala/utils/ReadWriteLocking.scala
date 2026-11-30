@@ -4,7 +4,7 @@ import scala.language.unsafeNulls
 
 import java.util.concurrent.locks.ReentrantReadWriteLock
 
-trait ReadWriteLocking {
+private[rdfstore] trait ReadWriteLocking {
 
 	private val (rl, wl) = {
 		val rwl = new ReentrantReadWriteLock

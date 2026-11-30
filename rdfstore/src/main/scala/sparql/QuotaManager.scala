@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.{ConcurrentLinkedQueue, Executor}
 import scala.collection.concurrent.TrieMap
 
-class QuotaManager(config: SparqlServerConfig, executor: Executor)(implicit val now: () => Instant):
+private[rdfstore] class QuotaManager(config: SparqlServerConfig, executor: Executor)(implicit val now: () => Instant):
 	import QuotaManager.*
 
 	private val idGen = new AtomicLong(0)
@@ -119,7 +119,7 @@ class QuotaManager(config: SparqlServerConfig, executor: Executor)(implicit val 
 
 end QuotaManager
 
-object QuotaManager:
+private[rdfstore] object QuotaManager:
 
 	type ClientId = String
 	type QueryId = Long

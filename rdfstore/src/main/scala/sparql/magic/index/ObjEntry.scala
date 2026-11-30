@@ -9,7 +9,7 @@ import se.lu.nateko.cp.meta.rdfstore.sparql.magic.ObjInfo
 import java.time.Instant
 import scala.compiletime.uninitialized
 
-final class ObjEntry(val hash: Sha256Sum, val idx: Int, var prefix: String) extends ObjInfo with Serializable {
+private[rdfstore] final class ObjEntry(val hash: Sha256Sum, val idx: Int, var prefix: String) extends ObjInfo with Serializable {
 	var spec: IRI = uninitialized
 	var submitter: IRI = uninitialized
 	var station: IRI = uninitialized

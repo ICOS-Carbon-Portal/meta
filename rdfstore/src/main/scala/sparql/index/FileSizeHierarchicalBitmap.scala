@@ -8,7 +8,7 @@ import scala.collection.IndexedSeq
 /**
  * Factory for HierarchivalBitmap[Long] suitable for representing file sizes in bytes
 */
-object FileSizeHierarchicalBitmap:
+private[rdfstore] object FileSizeHierarchicalBitmap:
 	import HierarchicalBitmap.*
 
 	val SpilloverThreshold = 513

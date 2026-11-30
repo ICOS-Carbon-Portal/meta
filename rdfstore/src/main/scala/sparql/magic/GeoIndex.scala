@@ -11,33 +11,32 @@ import scala.collection.mutable.ArrayBuffer
 import scala.jdk.CollectionConverters.IteratorHasAsJava
 
 import se.lu.nateko.cp.meta.core.algo.BitmapExtension.forEach
-
 import se.lu.nateko.cp.meta.utils.{ConcaveHullLengthRatio, JtsGeoFactory}
 
-trait Cluster:
+private[rdfstore] trait Cluster:
 	def area: Geometry
 	def getFilter(bbox: Geometry, otherFilter: Option[ImmutableRoaringBitmap]): ImmutableRoaringBitmap
 
-trait SimpleCluster extends Cluster:
+private[rdfstore] trait SimpleCluster extends Cluster:
 	protected def objectIds = new MutableRoaringBitmap
 	def filter: ImmutableRoaringBitmap = objectIds
 	def addObject(dobjCov: DataObjCov): SimpleCluster
 	def removeObject(dobjCov: DataObjCov): Option[SimpleCluster]
 
-case class GeoEvent(
+private[rdfstore] case class GeoEvent(
 	objIdx: Int,
 	isAssertion: Boolean,
 	geometry: Geometry,
 	clusterId: String
 )
 
-case class DataObjCov(val idx: Int, val geo: Geometry)
+private[rdfstore] case class DataObjCov(val idx: Int, val geo: Geometry)
 
-def calculateBoundingBox(shapes: Seq[Geometry]): Geometry =
+private[rdfstore] def calculateBoundingBox(shapes: Seq[Geometry]): Geometry =
 	val collection = GeometryCollection(shapes.toArray, JtsGeoFactory)
 	collection.getEnvelope()
 
-class CompositeCluster(val area: Geometry, val children: IndexedSeq[Cluster]) extends Cluster:
+private[rdfstore] class CompositeCluster(val area: Geometry, val children: IndexedSeq[Cluster]) extends Cluster:
 
 	//TODO This code should be moved out of the Cluster classes, if it's still needed
 	// override def printTree(level: Int): Unit =
@@ -85,7 +84,7 @@ class CompositeCluster(val area: Geometry, val children: IndexedSeq[Cluster]) ex
 end CompositeCluster
 
 
-def createClusterHierarchy: CompositeCluster =
+private[rdfstore] def createClusterHierarchy: CompositeCluster =
 
 	val f = JtsGeoFactory
 
@@ -123,7 +122,7 @@ def createClusterHierarchy: CompositeCluster =
 
 	rootCluster
 
-class DenseCluster(val area: Geometry, objectIds: MutableRoaringBitmap) extends SimpleCluster:
+private[rdfstore] class DenseCluster(val area: Geometry, objectIds: MutableRoaringBitmap) extends SimpleCluster:
 
 	// override def printTree(level: Int): Unit =
 	// 	for (i <- 1 until level)
@@ -160,7 +159,7 @@ class DenseCluster(val area: Geometry, objectIds: MutableRoaringBitmap) extends 
 		else new MutableRoaringBitmap
 
 
-class SparseCluster(val area: Geometry, children: Seq[DataObjCov], objectIds: MutableRoaringBitmap) extends SimpleCluster:
+private[rdfstore] class SparseCluster(val area: Geometry, children: Seq[DataObjCov], objectIds: MutableRoaringBitmap) extends SimpleCluster:
 
 	// override def printTree(level: Int): Unit =
 	// 	for (i <- 1 until level)
@@ -206,7 +205,7 @@ class SparseCluster(val area: Geometry, children: Seq[DataObjCov], objectIds: Mu
 		else
 			new MutableRoaringBitmap
 
-class GeoIndex:
+private[rdfstore] class GeoIndex:
 	val allClusters = mutable.Map.empty[String, SimpleCluster]
 	private var _rootCluster: CompositeCluster = createClusterHierarchy
 	def rootCluster = _rootCluster

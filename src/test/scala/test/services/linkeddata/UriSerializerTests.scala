@@ -17,22 +17,23 @@ import org.eclipse.rdf4j.sail.memory.MemoryStore
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import org.scalatest.funspec.AnyFunSpec
-import se.lu.nateko.cp.doi.{Doi, DoiMeta}
 import se.lu.nateko.cp.meta.api.{HandleNetClient, StatisticsProvider}
 import se.lu.nateko.cp.meta.core.crypto.Sha256Sum
 import se.lu.nateko.cp.meta.core.data.{EnvriConfigs, StaticObject, staticCollLandingPage, staticObjLandingPage}
+import se.lu.nateko.cp.doi.{Doi, DoiMeta}
 import se.lu.nateko.cp.meta.services.citation.{CitationMaker, CitationStyle, PlainDoiCiter}
+import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.services.linkeddata.{InstanceServerSerializer, LandingPageLoader, Rdf4jUriSerializer}
 import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab}
-import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.utils.Validated
 import se.lu.nateko.cp.meta.MetaDb
 import se.lu.nateko.cp.meta.test.TestConfig
+import se.lu.nateko.cp.meta.test.services.citation.CitationClientDummy
 
 import java.net.URI
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
-import scala.util.{Try, Using}
+import scala.util.{Failure, Try, Using}
 
 /**
  * Characterizes the HTTP behavior of the URI serializer: content negotiation, status codes and the
@@ -48,8 +49,8 @@ import scala.util.{Try, Using}
  * silently accepted.
  *
  * Every real landing page costs the serializer exactly what it costs the loader: those URIs are
- * recognized by their shape alone, and the page is whatever the loader built. The URIs that have
- * no page of their own are recognized by probing the store instead (see [[probeCounts]]), and
+ * recognized by their shape alone, and the page is whatever the loader built, citations included.
+ * The URIs that have no page of their own are recognized by probing the store instead (see [[probeCounts]]), and
  * their counts are stated as the sum of that probing and the read that follows it, so that
  * nothing is left unaccounted for.
  */
@@ -57,6 +58,36 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 	private val repo = Fixture.createRepo()
 
+	private val testDoi = "10.18160/TEST-DOI"
+
+	/** A DOI citer whose eager lookups of a citation all give the same answer, and that has no DOI metadata yet */
+	private def doiCiterStub(citation: Option[Try[String]]): PlainDoiCiter = new PlainDoiCiter {
+		def getCitationEager(doi: Doi, style: CitationStyle): Option[Try[String]] = citation
+		def getDoiEager(doi: Doi): Option[Try[DoiMeta]] = None
+	}
+
+	/** A fresh copy of the fixture in which the time series data object has a DOI; the caller must shut it down */
+	private def repoWithDoi(): Repository = {
+		val doiRepo = Fixture.createRepo()
+		val factory = doiRepo.getValueFactory
+		Using.resource(doiRepo.getConnection()) { conn =>
+			conn.add(
+				factory.createIRI(Fixture.timeSeriesObject.toString),
+				CpmetaVocab(factory).hasDoi,
+				factory.createLiteral(testDoi),
+				factory.createIRI("http://meta.icos-cp.eu/resources/tscsv/")
+			)
+		}
+		doiRepo
+	}
+
+	/** The errors of making the citation of the time series data object when a staff member has two e-mail addresses */
+	private val citationErrors = Seq(
+		"Expected at most one values of property http://meta.icos-cp.eu/ontologies/cpmeta/hasEmail " +
+			"for resource http://meta.icos-cp.eu/resources/people/Twomail_Person, but got 2"
+	)
+
+	/** Derived metadata as the RDF store would report it, by stub variant */
 	override def afterAll(): Unit = {
 		repo.shutDown()
 		sitesRepo.shutDown()
@@ -140,7 +171,8 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		it("falls back to serializing the data object statements as RDF") {
 			val (body, counts) =
 				renderRdf(Fixture.timeSeriesObject, MediaTypes.`text/plain`, InstanceServerSerializer.turtleContType)
-			// includes the full static object fetch for the landing page, which runs before the RDF fallback is chosen
+			// includes the full static object fetch for the landing page, citation included, which runs before
+			// the RDF fallback is chosen
 			assert(counts === QueryCounts(connections = 3, statements = 59, existence = 0, sparql = 0))
 			assert(body.contains("test_data.csv"))
 		}
@@ -166,6 +198,22 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 			assert(propertyLink(page, "Instrument") === RenderedLink("Test instrument", "/resources/instruments/TST_1"))
 			assert(sectionHeadings(page).contains("Acquisition"))
 			assert(sectionHeadings(page).contains("Technical information"))
+		}
+
+		it("tells that the citation is being fetched while the DOI citation has not been fetched yet") {
+			val doiRepo = repoWithDoi()
+			try {
+				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, doiRepo, doiCiterStub(None))
+				assert(propertyText(page, "Citation") === "Fetching... try refreshing the page in a few seconds")
+			} finally doiRepo.shutDown()
+		}
+
+		it("renders the error of fetching the DOI citation") {
+			val doiRepo = repoWithDoi()
+			try {
+				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, doiRepo, doiCiterStub(Some(Failure(RuntimeException("DataCite is down")))))
+				assert(propertyText(page, "Citation") === "Error fetching DOI citation: DataCite is down")
+			} finally doiRepo.shutDown()
 		}
 
 		it("renders the previewable variables of the data object landing page") {
@@ -317,13 +365,10 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		it("renders a warning when duplicate metadata entries exist") {
 			val duplicateEmailRepo = Fixture.createRepoWith("/linkeddata/duplicate-email-staff.trig")
 			try {
-				// the staff member is read only for the authors of the object's citation, which is a part of its landing page
+				// the staff member is read only for the authors of the object's citation
 				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, duplicateEmailRepo)
 				assert(heading(page) === "Test time series from Test station")
-				assert(metadataErrors(page).distinct === Seq(
-					"Expected at most one values of property http://meta.icos-cp.eu/ontologies/cpmeta/hasEmail " +
-						"for resource http://meta.icos-cp.eu/resources/people/Twomail_Person, but got 2"
-				))
+				assert(metadataErrors(page).distinct === citationErrors)
 			} finally {
 				// Make sure we close the repo even on test failure
 				duplicateEmailRepo.shutDown()
@@ -707,16 +752,13 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	private given Envri = Envri.ICOS
 	private given EnvriConfigs = config.core.envriConfigs
 	private val lenses = MetaDb.getLenses(config.instanceServers, config.dataUploadService)
-	private val doiCiter = new PlainDoiCiter {
-		def getCitationEager(doi: Doi, style: CitationStyle): Option[Try[String]] = None
-		def getDoiEager(doi: Doi): Option[Try[DoiMeta]] = None
-	}
 	private val statisticsProvider = new StatisticsProvider {
 		implicit val executionContext = system.dispatcher
 		def getPreviewCount(dobjHash: Sha256Sum)(using Envri): Future[Option[Int]] = Future.successful(None)
 		def getObjDownloadCount(obj: StaticObject)(using Envri): Future[Option[Int]] = Future.successful(None)
 		def getCollDownloadCount(uri: URI)(using Envri): Future[Option[Int]] = Future.successful(None)
 	}
+
 	private lazy val externalObjs = ExternalObjFetcher(ExternalProviders(Map.empty))
 
 	private val sitesConf = config.core.envriConfigs(Envri.SITES)
@@ -765,7 +807,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 			CpVocab(sitesRepo.getValueFactory),
 			CpmetaVocab(sitesRepo.getValueFactory),
 			lenses,
-			doiCiter,
+			CitationClientDummy,
 			externalObjs,
 			config,
 			statisticsProvider
@@ -774,7 +816,7 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	}
 
 	/** Serves the URI from a fresh counting view of the fixture, so the counts cover this route only. */
-	private def serialize(uri: Uri, store: Repository = repo): (Route, () => QueryCounts) = {
+	private def serialize(uri: Uri, store: Repository = repo, doiCiter: PlainDoiCiter = CitationClientDummy): (Route, () => QueryCounts) = {
 		val countingRepo = CountingRepository(store)
 		val serializer = new Rdf4jUriSerializer(
 			countingRepo,
@@ -797,8 +839,8 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 		val vocab = CpVocab(countingRepo.getValueFactory)
 		val metaVocab = CpmetaVocab(countingRepo.getValueFactory)
 		val pidFactory = HandleNetClient.PidFactory(config.dataUploadService.handle)
-		val citationMaker = CitationMaker(doiCiter, vocab, metaVocab, config.core, externalObjs)
-		val loader = LandingPageLoader(countingRepo, vocab, metaVocab, lenses, pidFactory, citationMaker)
+		val citer = CitationMaker(CitationClientDummy, vocab, metaVocab, config.core, externalObjs)
+		val loader = LandingPageLoader(countingRepo, vocab, metaVocab, lenses, pidFactory, citer)
 		loader -> countingRepo
 	}
 
@@ -833,8 +875,8 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	}
 
 	/** Renders the page as HTML. */
-	private def renderLandingPage(uri: Uri, store: Repository = repo): (Document, QueryCounts) = {
-		val (route, getCounts) = serialize(uri, store)
+	private def renderLandingPage(uri: Uri, store: Repository = repo, doiCiter: PlainDoiCiter = CitationClientDummy): (Document, QueryCounts) = {
+		val (route, getCounts) = serialize(uri, store, doiCiter)
 		val page = Get() ~> Accept(MediaTypes.`text/html`) ~> route ~> check {
 			val body = responseAs[String]
 			assert(status === StatusCodes.OK, body)

@@ -6,7 +6,7 @@ import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.StatsFetchPatternSearch
 
 import scala.jdk.CollectionConverters.SeqHasAsJava
 
-class StatsFetchNode(
+private[rdfstore] class StatsFetchNode(
 	val countVarName: String,
 	val group: GroupPattern
 ) extends AbstractQueryModelNode with TupleExpr{

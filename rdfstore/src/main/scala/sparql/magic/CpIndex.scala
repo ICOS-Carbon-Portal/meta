@@ -30,12 +30,12 @@ import scala.jdk.CollectionConverters.IteratorHasAsScala
 
 import CpIndex.*
 
-trait ObjSpecific{
+private[rdfstore] trait ObjSpecific{
 	def hash: Sha256Sum
 	def uri(factory: ValueFactory): IRI
 }
 
-trait ObjInfo extends ObjSpecific{
+private[rdfstore] trait ObjInfo extends ObjSpecific{
 	def spec: IRI
 	def submitter: IRI
 	def station: IRI
@@ -50,7 +50,7 @@ trait ObjInfo extends ObjSpecific{
 	def idx: Int
 }
 
-class CpIndex(sail: Sail, geo: Future[GeoIndex], data: IndexData)(using EnvriConfigs) extends ReadWriteLocking:
+private[rdfstore] class CpIndex(sail: Sail, geo: Future[GeoIndex], data: IndexData)(using EnvriConfigs) extends ReadWriteLocking:
 	private val log = LoggerFactory.getLogger(getClass())
 	private val filtering = Filtering(data, geo)
 
@@ -158,6 +158,6 @@ class CpIndex(sail: Sail, geo: Future[GeoIndex], data: IndexData)(using EnvriCon
 end CpIndex
 
 
-object CpIndex:
+private[rdfstore] object CpIndex:
 	val UpdateQueueSize = 1 << 13
 

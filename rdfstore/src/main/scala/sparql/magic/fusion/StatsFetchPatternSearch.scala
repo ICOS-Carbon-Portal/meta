@@ -8,7 +8,7 @@ import se.lu.nateko.cp.meta.rdfstore.sparql.index.Filter
 import scala.jdk.CollectionConverters.*
 
 
-object StatsFetchPatternSearch{
+private[rdfstore] object StatsFetchPatternSearch{
 
 	def singleVarCountGroup(g: Group): Option[String] = g.getGroupElements().asScala.toSeq match{
 		case Seq(elem) => singleVarCount(elem.getOperator)

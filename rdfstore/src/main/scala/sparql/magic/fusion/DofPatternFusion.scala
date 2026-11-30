@@ -14,10 +14,10 @@ import se.lu.nateko.cp.meta.utils.rdf4j.*
 import DofPatternFusion.*
 import eu.icoscp.envri.Envri
 
-sealed trait FusionPattern
-case class DobjStatFusion(exprToFuse: Extension, node: StatsFetchNode) extends FusionPattern
+private[rdfstore] sealed trait FusionPattern
+private[rdfstore] case class DobjStatFusion(exprToFuse: Extension, node: StatsFetchNode) extends FusionPattern
 
-case class DobjListFusion(
+private[rdfstore] case class DobjListFusion(
 	fetch: DataObjectFetch,
 	exprsToFuse: Seq[TupleExpr],
 	propVars: Map[NamedVar, Property],
@@ -32,9 +32,9 @@ case class DobjListFusion(
 	def nonMagicNodeIds = nonMagicQMNodes.map(System.identityHashCode).toSet
 }
 
-final case class UniqueKeywordsFusion(bindingName: String, expression: TupleExpr, fusion: DobjListFusion) extends FusionPattern
+private[rdfstore] final case class UniqueKeywordsFusion(bindingName: String, expression: TupleExpr, fusion: DobjListFusion) extends FusionPattern
 
-class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
+private[rdfstore] class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
 
 	def findFusions(patt: DofPattern): Seq[FusionPattern] = patt match{
 		case DofPattern.Empty => Nil
@@ -233,7 +233,7 @@ class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
 
 }
 
-object DofPatternFusion{
+private[rdfstore] object DofPatternFusion{
 	type PlainFusionRes = (Filter, Set[TupleExpr])
 	type VarPropLookup = Map[QVar, Property]
 	type NamedVarPropLookup = Map[NamedVar, Property]

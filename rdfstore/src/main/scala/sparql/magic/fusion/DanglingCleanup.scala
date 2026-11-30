@@ -5,7 +5,7 @@ import scala.language.unsafeNulls
 import org.eclipse.rdf4j.query.algebra.helpers.AbstractQueryModelVisitor
 import org.eclipse.rdf4j.query.algebra.{QueryModelNode, SingletonSet, StatementPattern}
 
-object DanglingCleanup{
+private[rdfstore] object DanglingCleanup{
 
 	def clean(query: QueryModelNode): Unit = {
 		val collector = new StatPattCollector

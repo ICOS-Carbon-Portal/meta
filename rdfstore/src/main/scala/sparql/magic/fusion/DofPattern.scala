@@ -8,7 +8,7 @@ import org.eclipse.rdf4j.query.algebra.*
 /**
   * Data object fetch pattern
   */
-sealed trait DofPattern{
+private[rdfstore] sealed trait DofPattern{
 	final def join(other: DofPattern): DofPattern = if(this eq DofPattern.Empty) other else other match{
 		case DofPattern.Empty => this
 		case pdp: ProjectionDofPattern => this &: pdp
@@ -17,27 +17,27 @@ sealed trait DofPattern{
 	protected def joinInner(other: DofPattern): DofPattern
 }
 
-object DofPattern{
+private[rdfstore] object DofPattern{
 	val Empty = PlainDofPattern(None, Map.empty, Map.empty, Nil)
 }
 
-final case class UniqueKeywordsPattern(bindingName: String, expression: Extension, pattern: DofPattern) extends DofPattern {
+private[rdfstore] final case class UniqueKeywordsPattern(bindingName: String, expression: Extension, pattern: DofPattern) extends DofPattern {
 	override protected def joinInner(other: DofPattern): DofPattern = {
 		throw new Exception("Unique keywords query cannot be joined")
 	}
 }
 
-sealed trait QVar{
+private[rdfstore] sealed trait QVar{
 	def name: String
 }
-case class NamedVar(name: String) extends QVar
-case class AnonVar(name: String) extends QVar
+private[rdfstore] case class NamedVar(name: String) extends QVar
+private[rdfstore] case class AnonVar(name: String) extends QVar
 
-object QVar{
+private[rdfstore] object QVar{
 	def apply(v: Var): QVar = if(v.isAnonymous) AnonVar(v.getName) else NamedVar(v.getName)
 }
 
-final case class PlainDofPattern(
+private[rdfstore] final case class PlainDofPattern(
 	dobjVar: Option[NamedVar],
 	propPaths: Map[QVar, Seq[StatementPattern2]],
 	varValues: Map[QVar, ValueInfoPattern],
@@ -77,7 +77,7 @@ final case class PlainDofPattern(
 
 }
 
-final case class ProjectionDofPattern(
+private[rdfstore] final case class ProjectionDofPattern(
 	inner: DofPattern,
 	orderBy: Option[OrderPattern],
 	groupBy: Option[StatGroupByPattern],
@@ -93,12 +93,12 @@ final case class ProjectionDofPattern(
 	)
 }
 
-final class LeftJoinDofPattern(val left: DofPattern, val optionals: Seq[DofPattern]) extends DofPattern{
+private[rdfstore] final class LeftJoinDofPattern(val left: DofPattern, val optionals: Seq[DofPattern]) extends DofPattern{
 	protected def joinInner(other: DofPattern): DofPattern = new LeftJoinDofPattern(left.join(other), optionals)
 	def joinOptional(other: DofPattern) = new LeftJoinDofPattern(left, optionals :+ other)
 }
 
-final class DofPatternUnion(val subs: Seq[DofPattern], val union: Union) extends DofPattern{
+private[rdfstore] final class DofPatternUnion(val subs: Seq[DofPattern], val union: Union) extends DofPattern{
 	protected def joinInner(other: DofPattern): DofPattern = other match{
 		case lj: LeftJoinDofPattern =>
 			new LeftJoinDofPattern(join(lj.left), lj.optionals)
@@ -107,13 +107,13 @@ final class DofPatternUnion(val subs: Seq[DofPattern], val union: Union) extends
 	}
 }
 
-final case class StatementPattern2(pred: IRI, sp: StatementPattern){
+private[rdfstore] final case class StatementPattern2(pred: IRI, sp: StatementPattern){
 	assert(sp.getPredicateVar.getValue == pred, "StatementPattern's predicate value must be a specified IRI")
 	def sourceVar = QVar(sp.getSubjectVar)
 	def targetVar = QVar(sp.getObjectVar)
 }
 
-final case class ValueInfoPattern(vals: Option[Set[Value]], providers: Seq[TupleExpr]){
+private[rdfstore] final case class ValueInfoPattern(vals: Option[Set[Value]], providers: Seq[TupleExpr]){
 	def merge(other: ValueInfoPattern): ValueInfoPattern = {
 		val newVals = (vals, other.vals) match{
 			case (Some(vs1), Some(vs2)) => Some(vs1.intersect(vs2))
@@ -123,10 +123,10 @@ final case class ValueInfoPattern(vals: Option[Set[Value]], providers: Seq[Tuple
 	}
 }
 
-final case class OrderPattern(expr: Order, sortVar: NamedVar, descending: Boolean)
+private[rdfstore] final case class OrderPattern(expr: Order, sortVar: NamedVar, descending: Boolean)
 
-final class OffsetPattern(val slice: Slice){
+private[rdfstore] final class OffsetPattern(val slice: Slice){
 	def offset = if(slice.hasOffset) slice.getOffset.toInt else 0
 }
 
-final class StatGroupByPattern(val countVar: String, val dobjVar: String, val groupVars: Set[String], val expr: Extension)
+private[rdfstore] final class StatGroupByPattern(val countVar: String, val dobjVar: String, val groupVars: Set[String], val expr: Extension)

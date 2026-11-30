@@ -14,7 +14,7 @@ import se.lu.nateko.cp.meta.utils.rdf4j.{Rdf4jStatement, accessEagerly}
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Using
 
-class GeoIndexProvider(using ExecutionContext):
+private[rdfstore] class GeoIndexProvider(using ExecutionContext):
 	private val log = LoggerFactory.getLogger(getClass())
 
 	def index(

@@ -1,7 +1,6 @@
 package se.lu.nateko.cp.meta.rdfstore.sparql.magic
 
 import scala.language.unsafeNulls
-import se.lu.nateko.cp.meta.utils.JtsGeoFactory
 
 import org.eclipse.rdf4j.model.IRI
 import org.locationtech.jts.geom.{Coordinate, GeometryCollection}
@@ -10,9 +9,9 @@ import se.lu.nateko.cp.meta.api.RdfLens.GlobConn
 import se.lu.nateko.cp.meta.core.data.DatasetType
 import se.lu.nateko.cp.meta.instanceserver.StatementSource.{getSingleUri, getSingleDouble, getHashsum, getSingleString}
 import se.lu.nateko.cp.meta.services.CpmetaVocab
-import se.lu.nateko.cp.meta.utils.Validated
+import se.lu.nateko.cp.meta.utils.{JtsGeoFactory, Validated}
 
-class GeoEventProducer(cpIndex: CpIndex, metaVocab: CpmetaVocab, geoLookup: GeoLookup):
+private[rdfstore] class GeoEventProducer(cpIndex: CpIndex, metaVocab: CpmetaVocab, geoLookup: GeoLookup):
 	private val geoJsonReader = GeoJsonReader()
 
 	def getDobjEvents(dobj: IRI)(using GlobConn): Validated[Seq[GeoEvent]] =

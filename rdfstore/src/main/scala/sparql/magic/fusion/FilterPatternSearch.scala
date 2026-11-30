@@ -17,7 +17,7 @@ import scala.util.Try
 import scala.util.matching.Regex
 import eu.icoscp.envri.Envri
 
-class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envri: Option[Envri]){
+private[rdfstore] class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envri: Option[Envri]){
 	import FilterPatternSearch.*
 
 	def parseFilterExpr(expr: ValueExpr): Option[index.Filter] = expr match {
@@ -113,7 +113,7 @@ class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envr
 
 }
 
-object FilterPatternSearch{
+private[rdfstore] object FilterPatternSearch{
 	import Compare.CompareOp.*
 
 	def swapOp(op: Compare.CompareOp): Compare.CompareOp = op match{

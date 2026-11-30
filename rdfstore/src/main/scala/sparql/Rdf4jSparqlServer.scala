@@ -32,7 +32,7 @@ import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ExecutionContext, Future, Promise}
 
 
-class Rdf4jSparqlServer(
+private[rdfstore] class Rdf4jSparqlServer(
 	repo: Repository, config: SparqlServerConfig)(using system: ActorSystem) extends SparqlServer:
 	import Rdf4jSparqlServer.*
 
@@ -160,7 +160,7 @@ private object QueryRun {
 	private val Finished = 2
 }
 
-object Rdf4jSparqlServer:
+private[rdfstore] object Rdf4jSparqlServer:
 
 	/** Dispatcher for the blocking evaluation of SPARQL queries, configured in application.conf */
 	val QueryDispatcher = "cpmeta-sparql-query-dispatcher"

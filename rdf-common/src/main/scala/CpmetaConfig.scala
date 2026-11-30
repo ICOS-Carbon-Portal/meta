@@ -9,7 +9,7 @@ import se.lu.nateko.cp.cpauth.core.{EmailConfig, PublicAuthConfig}
 import se.lu.nateko.cp.doi.core.{DoiEndpointConfig, DoiMemberConfig}
 import se.lu.nateko.cp.meta.core.CommonJsonSupport.TypeField
 import se.lu.nateko.cp.meta.core.data.OptionalOneOrSeq
-import se.lu.nateko.cp.meta.core.{MetaCoreConfig, toTypedJson}
+import se.lu.nateko.cp.meta.core.{CommonJsonSupport, MetaCoreConfig, toTypedJson}
 import se.lu.nateko.cp.meta.persistence.postgres.{DbCredentials, DbServer}
 import spray.json.*
 
@@ -195,7 +195,7 @@ case class CpmetaConfig(
 	sentry: Option[SentryConfig]
 )
 
-object ConfigLoader extends CpmetaJsonProtocol:
+object ConfigLoader extends CommonJsonSupport:
 
 	import MetaCoreConfig.given
 	import DefaultJsonProtocol.*

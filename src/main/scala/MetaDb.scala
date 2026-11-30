@@ -12,22 +12,23 @@ import org.eclipse.rdf4j.repository.Repository
 import org.eclipse.rdf4j.repository.sail.SailRepository
 import org.semanticweb.owlapi.apibinding.OWLManager
 import se.lu.nateko.cp.doi.Doi
-import se.lu.nateko.cp.meta.api.{PidFactory, RdfLenses, SparqlServer, StatisticsClient}
+import se.lu.nateko.cp.meta.api.{PidFactory, RdfLenses, StatisticsClient}
 import se.lu.nateko.cp.meta.core.data.{EnvriConfigs, flattenToSeq}
-import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Extractor, Ingester, Ingestion, StatementProvider}
+import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Extractor, Ingester, Ingestion, IngestionProviders, StatementProvider}
 import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, StatementSource, LoggingInstanceServer, Rdf4jInstanceServer, WriteNotifyingInstanceServer}
 import se.lu.nateko.cp.meta.onto.{InstOnto, Onto}
 import se.lu.nateko.cp.meta.persistence.RdfUpdateLogIngester
 import se.lu.nateko.cp.meta.persistence.postgres.PostgresRdfLog
-import se.lu.nateko.cp.meta.rdfstore.CitationProviderConfig
+import se.lu.nateko.cp.meta.api.RdfLensesConfig
 import se.lu.nateko.cp.meta.services.citation.CitationClient.{CitationCache, DoiCache}
-import se.lu.nateko.cp.meta.services.citation.{CitationClientImpl, CitationProvider}
+import se.lu.nateko.cp.meta.rdfstore.citation.CitationProvider
+import se.lu.nateko.cp.meta.services.citation.CitationClientImpl
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.services.labeling.StationLabelingService
 import se.lu.nateko.cp.meta.services.linkeddata.{Rdf4jUriSerializer, UriSerializer}
-import se.lu.nateko.cp.meta.services.sparql.Rdf4jSparqlServer
-import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData
-import se.lu.nateko.cp.meta.services.sparql.magic.{CpNotifyingSail, GeoIndexProvider, IndexHandler, StorageSail}
+import se.lu.nateko.cp.meta.rdfstore.sparql.{Rdf4jSparqlServer, SparqlServer}
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.{CpNotifyingSail, GeoIndexProvider, IndexHandler, StorageSail}
 import se.lu.nateko.cp.meta.services.upload.etc.EtcUploadTransformer
 import se.lu.nateko.cp.meta.services.upload.{DataObjectInstanceServers, StaticObjectReader, UploadService}
 import se.lu.nateko.cp.meta.services.{FileStorageService, Rdf4jSparqlRunner, ServiceException}
@@ -106,7 +107,7 @@ object MetaDb:
 		new java.net.URI(conf.uriPrefix.toString + servDef.label + "/")
 
 	def getLenses(servConf: InstanceServersConfig, uplConf: UploadServiceConfig): RdfLenses =
-		CitationProviderConfig.getLenses(servConf, uplConf)
+		RdfLensesConfig.getLenses(servConf, uplConf)
 end MetaDb
 
 class MetaDbFactory(using system: ActorSystem, mat: Materializer):
@@ -175,7 +176,7 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 			*/
 			given ExecutionContext = singleThreadExe.getOrElse(ExecutionContext.global)
 
-			makeInstanceServers(repo, Ingestion.allProviders, config).andThen:
+			makeInstanceServers(repo, IngestionProviders.allProviders, config).andThen:
 				case _ =>
 					log.info("instance servers created")
 					singleThreadExe.foreach(_.shutdown())

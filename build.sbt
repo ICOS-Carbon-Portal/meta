@@ -106,73 +106,101 @@ fetchGCMDKeywords := {
 	)
 }
 
-lazy val meta = (project in file("."))
+val rdfExcludedDependencies = Seq(
+	ExclusionRule("com.github.jsonld-java", "jsonld-java"),
+	ExclusionRule("jakarta.activation", "jakarta.activation-api"),
+)
+
+val commonTestDependencies = Seq(
+	"com.typesafe.akka"     %% "akka-http-testkit"                  % akkaHttpVersion % "test" excludeAll("io.spray") cross CrossVersion.for3Use2_13,
+	"com.typesafe.akka"     %% "akka-stream-testkit"                % akkaVersion     % "test" cross CrossVersion.for3Use2_13,
+	"org.scalatest"         %% "scalatest"                          % "3.2.11"        % "test",
+	"org.scalacheck"        %% "scalacheck"                         % "1.18.0"        % "test"
+)
+
+/** RDF-related code shared by meta and rdfstore */
+lazy val rdfCommon = (project in file("rdf-common"))
 	.dependsOn(metaCore, metaCore % "test->test")
+	.settings(
+		name := "meta-rdf-common",
+		version := "0.1.0",
+		scalacOptions ++= commonScalacOptions,
+		excludeDependencies ++= rdfExcludedDependencies,
+		libraryDependencies ++= Seq(
+			"com.typesafe.akka"     %% "akka-http-spray-json"               % akkaHttpVersion excludeAll("io.spray") cross CrossVersion.for3Use2_13,
+			"com.typesafe.akka"     %% "akka-stream"                        % akkaVersion cross CrossVersion.for3Use2_13,
+			"com.typesafe.akka"     %% "akka-slf4j"                         % akkaVersion cross CrossVersion.for3Use2_13,
+			"org.eclipse.rdf4j"      % "rdf4j-repository-sail"              % rdf4jVersion,
+			"org.eclipse.rdf4j"      % "rdf4j-repository-sparql"            % rdf4jVersion,
+			"org.eclipse.rdf4j"      % "rdf4j-sail-memory"                  % rdf4jVersion,
+			"org.eclipse.rdf4j"      % "rdf4j-rio-rdfxml"                   % rdf4jVersion,
+			"org.eclipse.rdf4j"      % "rdf4j-queryresultio-sparqljson"     % rdf4jVersion,
+			"org.eclipse.rdf4j"      % "rdf4j-queryresultio-text"           % rdf4jVersion,
+			"org.postgresql"         % "postgresql"                         % "42.6.0",
+			"org.locationtech.jts"   % "jts-core"                           % "1.19.0",
+			"se.lu.nateko.cp"       %% "views-core"                         % "0.8.5",
+			"se.lu.nateko.cp"       %% "doi-core"                           % "0.4.5",
+		) ++ commonTestDependencies
+	)
+
+/** RDF storage and SPARQL query implementation */
+lazy val rdfstore = (project in file("rdfstore"))
+	.dependsOn(rdfCommon, rdfCommon % "test->test")
+	.settings(
+		name := "meta-rdfstore",
+		version := "0.1.0",
+		scalacOptions ++= commonScalacOptions,
+		excludeDependencies ++= rdfExcludedDependencies,
+		libraryDependencies ++= Seq(
+			"com.typesafe.akka"     %% "akka-http-caching"                  % akkaHttpVersion cross CrossVersion.for3Use2_13,
+			"org.eclipse.rdf4j"      % "rdf4j-sail-nativerdf"               % rdf4jVersion,
+			"org.eclipse.rdf4j"      % "rdf4j-sail-lmdb"                    % rdf4jVersion,
+			//"org.eclipse.rdf4j"      % "rdf4j-queryalgebra-geosparql"       % rdf4jVersion,
+			"org.lwjgl"              % "lwjgl"                              % "3.3.4",
+			"org.lwjgl"              % "lwjgl-lmdb"                         % "3.3.4",
+			"com.esotericsoftware"   % "kryo"                               % "5.6.0",
+			"org.locationtech.jts.io" % "jts-io-common"                     % "1.19.0",
+			"ch.qos.logback"         % "logback-classic"                    % "1.4.14"        % "test",
+		) ++ commonTestDependencies
+	)
+
+lazy val meta = (project in file("."))
+	.dependsOn(metaCore, metaCore % "test->test", rdfCommon, rdfCommon % "test->test", rdfstore)
 	.enablePlugins(SbtTwirl,IcosCpSbtDeployPlugin)
 	.settings(
 		name := "meta",
 		version := "0.11.0",
 		scalacOptions ++= (commonScalacOptions ++ Seq("-Wconf:src=.*(html|xml):s")),
 
-		// rdf-common and rdfstore are compiled as part of meta until they become sbt projects of their own
-		Compile / unmanagedSourceDirectories ++= Seq("rdf-common", "rdfstore").flatMap{dir =>
-			Seq(baseDirectory.value / dir / "src/main/scala", baseDirectory.value / dir / "src/main/java")
-		},
-		Compile / unmanagedResourceDirectories ++= Seq("rdf-common", "rdfstore").map(dir => baseDirectory.value / dir / "src/main/resources"),
-		Test / unmanagedSourceDirectories ++= Seq("rdf-common", "rdfstore").map(dir => baseDirectory.value / dir / "src/test/scala"),
-		Test / unmanagedResourceDirectories ++= Seq("rdf-common", "rdfstore").map(dir => baseDirectory.value / dir / "src/test/resources"),
-
-		excludeDependencies ++= Seq(
-			ExclusionRule("com.github.jsonld-java", "jsonld-java"),
-			ExclusionRule("jakarta.activation", "jakarta.activation-api"),
-		),
+		excludeDependencies ++= rdfExcludedDependencies,
 
 		libraryDependencies ++= Seq(
-			"com.typesafe.akka"     %% "akka-http-spray-json"               % akkaHttpVersion excludeAll("io.spray") cross CrossVersion.for3Use2_13,
-			"com.typesafe.akka"     %% "akka-http-caching"                  % akkaHttpVersion cross CrossVersion.for3Use2_13,
-			"com.typesafe.akka"     %% "akka-stream"                        % akkaVersion cross CrossVersion.for3Use2_13,
-			"com.typesafe.akka"     %% "akka-slf4j"                         % akkaVersion cross CrossVersion.for3Use2_13,
 			"ch.qos.logback"         % "logback-classic"                    % "1.4.14",
 			"io.sentry"              % "sentry"                             % "8.37.1",
 			"io.sentry"              % "sentry-logback"                     % "8.37.1",
-			"org.eclipse.rdf4j"      % "rdf4j-repository-sail"              % rdf4jVersion,
-			"org.eclipse.rdf4j"      % "rdf4j-sail-memory"                  % rdf4jVersion,
-			"org.eclipse.rdf4j"      % "rdf4j-sail-nativerdf"               % rdf4jVersion,
-			"org.eclipse.rdf4j"      % "rdf4j-sail-lmdb"                    % rdf4jVersion,
-			"org.eclipse.rdf4j"      % "rdf4j-rio-rdfxml"                   % rdf4jVersion,
-			"org.eclipse.rdf4j"      % "rdf4j-queryresultio-sparqljson"     % rdf4jVersion,
-			"org.eclipse.rdf4j"      % "rdf4j-queryresultio-text"           % rdf4jVersion,
-			//"org.eclipse.rdf4j"      % "rdf4j-queryalgebra-geosparql"       % rdf4jVersion,
-			"org.lwjgl"              % "lwjgl"                              % "3.3.4",
-			"org.lwjgl"              % "lwjgl-lmdb"                         % "3.3.4",
-			"org.postgresql"         % "postgresql"                         % "42.6.0",
 			"net.sourceforge.owlapi" % "org.semanticweb.hermit"             % "1.4.5.519" excludeAll(noOwlApiDistr, noGeronimo),
 			"net.sourceforge.owlapi" % "owlapi-apibinding"                  % owlApiVersion excludeAll(InclExclRule.everything),
 			"net.sourceforge.owlapi" % "owlapi-impl"                        % owlApiVersion,
 			"net.sourceforge.owlapi" % "owlapi-parsers"                     % owlApiVersion,
 			"com.sun.mail"           % "jakarta.mail"                       % "1.6.7",
-			"com.esotericsoftware"   % "kryo"                               % "5.6.0",
-			"se.lu.nateko.cp"       %% "views-core"                         % "0.8.5",
-			"se.lu.nateko.cp"       %% "doi-core"                           % "0.4.5",
 			"com.github.workingDog" %% "scalakml"                           % "1.5"           % "test" exclude("org.scala-lang.modules", "scala-xml_2.13") cross CrossVersion.for3Use2_13,
-			"com.typesafe.akka"     %% "akka-http-testkit"                  % akkaHttpVersion % "test" excludeAll("io.spray") cross CrossVersion.for3Use2_13,
-			"com.typesafe.akka"     %% "akka-stream-testkit"                % akkaVersion     % "test" cross CrossVersion.for3Use2_13,
 			"org.jsoup"              % "jsoup"                              % "1.18.3"        % "test",
-			"org.scalatest"         %% "scalatest"                          % "3.2.11"        % "test",
-			"org.scalacheck"        %% "scalacheck"                         % "1.18.0"        % "test",
-			"org.locationtech.jts"   % "jts-core"                           % "1.19.0",
 			"org.locationtech.jts.io" % "jts-io-common"                     % "1.19.0",
 			"org.commonmark"        % "commonmark"                          % "0.24.0",
 			"org.commonmark"        % "commonmark-ext-autolink"             % "0.24.0"
-		),
+		) ++ commonTestDependencies,
 
 		cpDeployTarget := "cpmeta",
 		cpDeployBuildInfoPackage := "se.lu.nateko.cp.meta",
 		cpDeployPreAssembly := Def.sequential(
 			metaCore / clean,
+			rdfCommon / clean,
+			rdfstore / clean,
 			uploadgui / clean,
 			clean,
 			metaCore / Test / test,
+			rdfCommon / Test / test,
+			rdfstore / Test / test,
 			Test / test,
 			frontendBuild,
 			fetchGCMDKeywords
@@ -269,8 +297,5 @@ lazy val tools = (project in file("tools"))
 		version := "0.1.0",
 		Compile / unmanagedSourceDirectories ++= Seq(baseDirectory.value / "scripts", baseDirectory.value / "shared"),
 		scalacOptions ++= (commonScalacOptions.filterNot(_ == "-Werror")),
-		excludeDependencies ++= Seq(
-			ExclusionRule("com.github.jsonld-java", "jsonld-java"),
-			ExclusionRule("jakarta.activation", "jakarta.activation-api"),
-		)
+		excludeDependencies ++= rdfExcludedDependencies
 	)

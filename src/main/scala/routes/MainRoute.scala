@@ -9,6 +9,7 @@ import akka.http.scaladsl.server.{ExceptionHandler, Route}
 import akka.stream.Materializer
 import io.sentry.Sentry
 import se.lu.nateko.cp.meta.api.SparqlQuery
+import se.lu.nateko.cp.meta.rdfstore.sparql.SparqlRoute
 import se.lu.nateko.cp.meta.core.data.{EnvriConfig, EnvriConfigs}
 import se.lu.nateko.cp.meta.metaflow.MetaFlow
 import se.lu.nateko.cp.meta.services.Rdf4jSparqlRunner

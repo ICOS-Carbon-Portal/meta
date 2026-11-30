@@ -5,7 +5,7 @@ import scala.language.unsafeNulls
 import akka.actor.ActorSystem
 import akka.http.scaladsl.Http
 import akka.http.scaladsl.model.headers.Accept
-import akka.http.scaladsl.model.{ContentTypes, HttpEntity, HttpMethods, HttpRequest, MediaRange, MediaType, StatusCodes, Uri}
+import akka.http.scaladsl.model.{HttpMethods, HttpRequest, MediaRange, MediaType, StatusCodes, Uri}
 import akka.http.scaladsl.unmarshalling.Unmarshal
 import org.apache.commons.io.FileUtils
 import org.eclipse.rdf4j.model.vocabulary.RDFS
@@ -15,6 +15,12 @@ import se.lu.nateko.cp.meta.api.RdfStoreApi.*
 import se.lu.nateko.cp.meta.instanceserver.{Rdf4jInstanceServer, RdfUpdate}
 import se.lu.nateko.cp.meta.rdfstore.RdfStore
 import se.lu.nateko.cp.meta.test.RdfTestConfig
+import se.lu.nateko.cp.meta.test.services.linkeddata.Fixture
+import se.lu.nateko.cp.meta.services.CpmetaVocab
+import se.lu.nateko.cp.meta.core.data.References
+import se.lu.nateko.cp.meta.core.data.JsonSupport.given
+import spray.json.*
+import scala.util.Using
 import se.lu.nateko.cp.meta.utils.rdf4j.RemoteRepository
 import se.lu.nateko.cp.meta.{LmdbConfig, RdfStoreEndpointConfig}
 
@@ -70,6 +76,51 @@ class RdfStoreTests extends AnyFunSpec with BeforeAndAfterAll {
 		}
 	}
 
+	describe("derived statements through RDF4J") {
+		it("exposes citations and licences through SPARQL and keeps vanilla reads unenriched") {
+			val magic = RemoteRepository(url(RepositoriesPath, MagicRepo, QuerySegment), Some(url(RepositoriesPath, MagicRepo, UpdateSegment)))
+			val vanilla = RemoteRepository(url(RepositoriesPath, VanillaRepo, QuerySegment), None)
+			val fixture = Fixture.createRepo()
+			try
+				Using.resources(fixture.getConnection(), magic.getConnection()) { (source, target) =>
+					Using.resource(source.getStatements(null, null, null)) { statements =>
+						target.add(statements)
+					}
+				}
+				val vocab = CpmetaVocab(magic.getValueFactory)
+				val resources = Seq(Fixture.timeSeriesObject, Fixture.documentObject, Fixture.testCollection)
+				Using.resources(magic.getConnection(), vanilla.getConnection()) { (enriched, stored) =>
+					resources.foreach { uri =>
+						val subject = magic.getValueFactory.createIRI(uri.toString)
+						val refs = Using.resource(enriched.getStatements(subject, vocab.hasBiblioInfo, null)) { statements =>
+							assert(statements.hasNext, s"No references for $uri")
+							statements.next().getObject.stringValue.parseJson.convertTo[References]
+						}
+						assert(refs.title.isDefined)
+						assert(!stored.hasStatement(subject, vocab.hasBiblioInfo, null, false))
+					}
+					val subject = magic.getValueFactory.createIRI(Fixture.timeSeriesObject.toString)
+					assert(enriched.hasStatement(subject, vocab.hasCitationString, null, false))
+					assert(enriched.hasStatement(subject, vocab.dcterms.license, null, false))
+				}
+			finally
+				fixture.shutDown()
+				magic.shutDown()
+				vanilla.shutDown()
+		}
+	}
+
+	describe("citation cache administration") {
+		it("accepts a valid DOI and rejects an invalid one") {
+			Seq("10.18160/TEST-DOI" -> StatusCodes.OK, "invalid" -> StatusCodes.BadRequest).foreach { (doi, expected) =>
+				val uri = Uri(url(AdminPath, DoiCacheSegment)).withQuery(Uri.Query("doi" -> doi))
+				val resp = await(Http().singleRequest(HttpRequest(HttpMethods.DELETE, uri)))
+				resp.discardEntityBytes()
+				assert(resp.status === expected)
+			}
+		}
+	}
+
 	describe("public SPARQL endpoint") {
 		it("runs SELECT queries") {
 			val query = s"select ?label where {<$thing> <${RDFS.LABEL}> ?label}"
@@ -82,13 +133,4 @@ class RdfStoreTests extends AnyFunSpec with BeforeAndAfterAll {
 		}
 	}
 
-	describe("derived metadata endpoint") {
-		it("reports resources that are not citable items as not found") {
-			val payload = s"""{"resources": ["$thing"]}"""
-			val req = HttpRequest(HttpMethods.POST, url(DerivedMetadataPath), entity = HttpEntity(ContentTypes.`application/json`, payload))
-			val resp = await(Http().singleRequest(req))
-			assert(resp.status === StatusCodes.OK)
-			assert(await(Unmarshal(resp).to[String]).contains("notFound"))
-		}
-	}
 }

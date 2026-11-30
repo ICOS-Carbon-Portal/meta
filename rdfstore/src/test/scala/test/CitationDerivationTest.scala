@@ -9,7 +9,6 @@ import org.scalatest.funspec.AsyncFunSpec
 import se.lu.nateko.cp.meta.core.data.flattenToSeq
 import se.lu.nateko.cp.meta.ConfigLoader
 import se.lu.nateko.cp.meta.api.{PidFactory, RdfLensesConfig}
-import se.lu.nateko.cp.meta.rdfstore.DerivedMetadataService
 import se.lu.nateko.cp.meta.rdfstore.citation.CitationProvider
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.rdfstore.test.sparql.regression.TestDb
@@ -82,7 +81,6 @@ class CitationDerivationTest extends AsyncFunSpec{
 			)
 		}
 
-		lazy val derived = DerivedMetadataService(citer)
 
 		def anyOfClass(className: String, extraClause: String = ""): Future[IRI] = {
 			val query = s"""prefix cpmeta: <http://meta.icos-cp.eu/ontologies/cpmeta/>
@@ -94,19 +92,10 @@ class CitationDerivationTest extends AsyncFunSpec{
 			}
 		}
 
-		def derive(className: String, extraClause: String = "") =
-			anyOfClass(className, extraClause).map{iri =>
-				val result = derived.resolve(iri)
-				assert(result.status === "ready", s"could not derive metadata for $iri")
-				iri -> result.metadata.getOrElse(fail(s"no metadata for $iri"))
-			}
-
 		def assertCitable(className: String, extraClause: String = ""): Future[org.scalatest.Assertion] =
-			derive(className, extraClause).map{(iri, metadata) =>
-				assert(
-					metadata.references.citationString.isDefined || metadata.citationString.isDefined,
-					s"no citation derived for $iri"
-				)
+			anyOfClass(className, extraClause).map{iri =>
+				assert(citer.getReferences(iri).flatMap(_.citationString).orElse(citer.getCitation(iri)).isDefined,
+					s"no citation derived for $iri")
 			}
 
 		it("derives references and a citation for a data object"){
@@ -118,8 +107,8 @@ class CitationDerivationTest extends AsyncFunSpec{
 		}
 
 		it("derives references for a collection"){
-			derive("Collection").map{(iri, metadata) =>
-				assert(metadata.references.title.isDefined, s"no title derived for $iri")
+			anyOfClass("Collection").map{iri =>
+				assert(citer.getReferences(iri).flatMap(_.title).isDefined, s"no title derived for $iri")
 			}
 		}
 
@@ -128,8 +117,8 @@ class CitationDerivationTest extends AsyncFunSpec{
 		}
 
 		it("derives a licence for a data object"){
-			derive("DataObject").map{(iri, metadata) =>
-				assert(metadata.licence.isDefined, s"no licence derived for $iri")
+			anyOfClass("DataObject").map{iri =>
+				assert(citer.getLicence(iri).isDefined, s"no licence derived for $iri")
 			}
 		}
 	}

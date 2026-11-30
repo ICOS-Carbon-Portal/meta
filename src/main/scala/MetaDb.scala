@@ -10,10 +10,10 @@ import org.eclipse.rdf4j.model.{IRI, ValueFactory}
 import org.eclipse.rdf4j.repository.Repository
 import org.semanticweb.owlapi.apibinding.OWLManager
 import se.lu.nateko.cp.doi.Doi
-import se.lu.nateko.cp.meta.api.{DerivedMetadataClient, DerivedMetadataResponse, DerivedMetadataSource, PidFactory, RdfLenses, RdfLensesConfig, StatisticsClient}
+import se.lu.nateko.cp.meta.api.{PidFactory, RdfLenses, RdfLensesConfig, StatisticsClient}
 import se.lu.nateko.cp.meta.core.data.{EnvriConfigs, flattenToSeq}
 import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Extractor, Ingester, Ingestion, IngestionProviders, StatementProvider}
-import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, LoggingInstanceServer, Rdf4jInstanceServer, WriteNotifyingInstanceServer}
+import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, StatementSource, LoggingInstanceServer, Rdf4jInstanceServer, WriteNotifyingInstanceServer}
 import se.lu.nateko.cp.meta.onto.{InstOnto, Onto}
 import se.lu.nateko.cp.meta.persistence.RdfUpdateLogIngester
 import se.lu.nateko.cp.meta.persistence.postgres.PostgresRdfLog
@@ -28,7 +28,6 @@ import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab, FileStorageService, 
 import se.lu.nateko.cp.meta.utils.akkahttp.AkkaHttpClient
 import se.lu.nateko.cp.meta.utils.rdf4j.toRdf
 
-import java.net.URI
 import java.util.concurrent.Executors
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success, Using}
@@ -41,9 +40,8 @@ class MetaDb (
 	val labelingService: Option[StationLabelingService],
 	val fileService: FileStorageService,
 	val rdfStore: RdfStoreClient,
-	doiCiter: CitationClient,
+	val doiCiter: CitationClient,
 	val externalObjs: ExternalObjFetcher,
-	val derivedMetadata: DerivedMetadataClient,
 	val config: CpmetaConfig
 )(using Materializer, EnvriConfigs)(using system: ActorSystem) extends AutoCloseable:
 
@@ -119,6 +117,10 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 		val citClient = CitationClientImpl(config.citations, citCache, metaCache)
 		val citer = new CitationMaker(citClient, vocab, metaVocab, config.core, externalObjs)
 		val metaReader = StaticObjectReader(vocab, metaVocab, lenses, new PidFactory(upload.handle.baseUrl, upload.handle.prefix), citer)
+		val knownDois = vanillaGlob.access:
+			StatementSource.getStatements(null, metaVocab.hasDoi, null)
+				.map(_.getObject.stringValue).toList.distinct.flatMap(Doi.parse(_).toOption)
+		citClient.warmUp(knownDois)
 
 		val ontosFut = Future{makeOntos(config.onto.ontologies)}.andThen:
 			case _ => log.info("ontology servers created")
@@ -145,12 +147,6 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 					log.info("instance servers created")
 					singleThreadExe.foreach(_.shutdown())
 
-		val derivedSource = new DerivedMetadataSource:
-			def resolve(resources: Seq[URI]): Future[DerivedMetadataResponse] = rdfStore.resolve(resources)
-			def dropDoiCache(doi: String): Future[Unit] =
-				Doi.parse(doi).toOption.foreach(citClient.dropCache)
-				rdfStore.dropDoiCache(doi)
-
 		val dbFut = for instanceServers <- serversFut; ontos <- ontosFut yield
 			log.info("both instance servers and onto servers created")
 			val instOntos = config.onto.instOntoServers.map{
@@ -160,8 +156,7 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 					(servId, new InstOnto(instServer, onto))
 			}
 
-			val dataObjServers = makeDataObjServers(vanillaGlob, vocab, metaVocab, metaReader, lenses, instanceServers, config)
-			val uploadService = makeUploadService(dataObjServers, rdfStore.vanillaRepo, config)
+			val uploadService = makeUploadService(rdfStore.vanillaRepo, vocab, metaVocab, metaReader, lenses, instanceServers, config)
 
 			val fileService = new FileStorageService(new java.io.File(config.fileStoragePath))
 
@@ -171,8 +166,7 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 			}
 
 			new MetaDb(
-				instanceServers, instOntos, uploadService, labelingService, fileService, rdfStore, citClient, externalObjs,
-				DerivedMetadataClient(derivedSource), config
+				instanceServers, instOntos, uploadService, labelingService, fileService, rdfStore, citClient, externalObjs, config
 			)
 		end dbFut
 
@@ -184,15 +178,16 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 	private def isEmpty(repo: Repository): Boolean = Using.resource(repo.getConnection): conn =>
 		Using.resource(conn.prepareTupleQuery("SELECT * WHERE {?s ?p ?o} LIMIT 1").evaluate())(!_.hasNext)
 
-	private def makeDataObjServers(
-		vanillaGlob: InstanceServer,
+	private def makeUploadService(
+		vanillaRepo: Repository,
 		vocab: CpVocab,
 		metaVocab: CpmetaVocab,
 		metaReader: StaticObjectReader,
 		lenses: RdfLenses,
 		instanceServers: Map[String, InstanceServer],
 		config: CpmetaConfig
-	): DataObjectInstanceServers = {
+	): UploadService = {
+		val vanillaGlob = new Rdf4jInstanceServer(vanillaRepo)
 		val metaServers = config.dataUploadService.metaServers.view.mapValues(instanceServers.apply).toMap
 		val collectionServers = config.dataUploadService.collectionServers.view.mapValues(instanceServers.apply).toMap
 		given factory: ValueFactory = vanillaGlob.factory
@@ -208,16 +203,9 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 			envri -> instanceServers(servId)
 		}
 
-		new DataObjectInstanceServers(
+		val dataObjServers = new DataObjectInstanceServers(
 			vanillaGlob, vocab, metaVocab, metaReader, lenses, metaServers, collectionServers, docInstServs, perFormatServers
 		)
-	}
-
-	private def makeUploadService(
-		dataObjServers: DataObjectInstanceServers,
-		vanillaRepo: Repository,
-		config: CpmetaConfig
-	): UploadService = {
 		val uploadConf = config.dataUploadService
 		val sparqlRunner = new Rdf4jSparqlRunner(vanillaRepo)
 		val etcHelper = new EtcUploadTransformer(sparqlRunner, uploadConf.etc, dataObjServers.vocab)

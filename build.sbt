@@ -297,5 +297,8 @@ lazy val tools = (project in file("tools"))
 		version := "0.1.0",
 		Compile / unmanagedSourceDirectories ++= Seq(baseDirectory.value / "scripts", baseDirectory.value / "shared"),
 		scalacOptions ++= (commonScalacOptions.filterNot(_ == "-Werror")),
-		excludeDependencies ++= rdfExcludedDependencies
+		excludeDependencies ++= Seq(
+			ExclusionRule("com.github.jsonld-java", "jsonld-java"),
+			ExclusionRule("jakarta.activation", "jakarta.activation-api"),
+		)
 	)

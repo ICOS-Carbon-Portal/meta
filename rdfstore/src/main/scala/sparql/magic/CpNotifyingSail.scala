@@ -6,37 +6,28 @@ import akka.Done
 import org.eclipse.rdf4j.common.iteration.CloseableIteration
 import org.eclipse.rdf4j.common.order.StatementOrder
 import org.eclipse.rdf4j.model.{IRI, Resource, Statement, Value}
-import org.eclipse.rdf4j.query.algebra.evaluation.EvaluationStrategyFactory
-import org.eclipse.rdf4j.query.algebra.evaluation.federation.FederatedServiceResolverClient
 import org.eclipse.rdf4j.sail.helpers.{NotifyingSailConnectionWrapper, NotifyingSailWrapper}
-import org.eclipse.rdf4j.sail.{NotifyingSail, NotifyingSailConnection, SailConnectionListener}
+import org.eclipse.rdf4j.sail.{NotifyingSailConnection, SailConnectionListener}
 import org.slf4j.LoggerFactory
 import se.lu.nateko.cp.meta.rdfstore.citation.CitationProvider
 import se.lu.nateko.cp.meta.services.citation.CitationClient
-import se.lu.nateko.cp.meta.rdfstore.DerivedMetadataService
 import se.lu.nateko.cp.meta.utils.async.ok
 
 import scala.concurrent.{ExecutionContext, Future, Promise}
-import scala.reflect.Selectable.reflectiveSelectable
 import scala.util.{Failure, Success}
 
 import index.IndexData
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 
 
-private[rdfstore] type MainSail = FederatedServiceResolverClient & NotifyingSail:
-	def setEvaluationStrategyFactory(factory: EvaluationStrategyFactory): Unit
-
-
 private[rdfstore] class CpNotifyingSail(
-	inner: MainSail,
+	inner: EvaluationSail,
 	indexFactories: Option[(IndexHandler, GeoIndexProvider)],
-	citer: CitationProvider,
-	derivedMetadata: DerivedMetadataService
+	citer: CitationProvider
 )(using EnvriConfigs) extends NotifyingSailWrapper(inner):
 
 	private val log = LoggerFactory.getLogger(getClass())
-	private val enricher = StatementsEnricher(derivedMetadata, citer.metaVocab)
+	private val enricher = StatementsEnricher(citer)
 	private var cpIndex: Option[CpIndex] = None
 	private var listener: Option[SailConnectionListener] = None
 	private var readonlyErrMessage: Option[String] = None

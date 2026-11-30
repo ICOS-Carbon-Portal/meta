@@ -13,7 +13,7 @@ import java.nio.file.{FileVisitOption, Files, Paths}
 private[rdfstore] object StorageSail:
 	private val log = LoggerFactory.getLogger(getClass())
 
-	def apply(conf: RdfStorageConfig): (Boolean, MainSail) =
+	def apply(conf: RdfStorageConfig): (Boolean, EvaluationSail) =
 		val subFolder = if conf.lmdb.isDefined then "lmdb" else "native"
 		val storageDir = Paths.get(conf.path).resolve(subFolder)
 		val didNotExist = !Files.exists(storageDir)
@@ -60,6 +60,6 @@ private[rdfstore] object StorageSail:
 				nativeSail.setForceSync(forceSync)
 				log.info("NativeStore instantiated")
 				nativeSail
-		isFreshInit -> sail
+		isFreshInit -> new EvaluationSail(sail)
 	end apply
 end StorageSail

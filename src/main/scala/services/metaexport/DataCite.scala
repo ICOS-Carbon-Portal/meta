@@ -9,13 +9,9 @@ import se.lu.nateko.cp.meta.services.citation.CitationMaker
 import se.lu.nateko.cp.meta.utils.Validated
 
 import java.time.{Instant, Year}
-import scala.concurrent.{ExecutionContext, Future}
 
 
-class DataCite(
-	doiMaker: String => Doi,
-	fetchCollObjectsRecursively: StaticCollection => Future[Validated[Seq[StaticObject]]]
-)(using ExecutionContext):
+class DataCite(doiMaker: String => Doi, fetchCollObjectsRecursively: StaticCollection => Validated[Seq[StaticObject]]):
 	import DataCite.{*, given}
 
 	private val ccby4 = Rights(rights = "Creative Commons Attribution 4.0 International", rightsUri = Some("https://creativecommons.org/licenses/by/4.0"), rightsIdentifier = Some("CC-BY-4.0"))
@@ -96,7 +92,7 @@ class DataCite(
 		rightsList = Some(Seq(cc0)),
 	)
 
-	def makeCollectionDoi(coll: StaticCollection): Future[Validated[DoiMeta]] = fetchCollObjectsRecursively(coll).map(_.map: collObjects =>
+	def makeCollectionDoi(coll: StaticCollection): Validated[DoiMeta] = fetchCollObjectsRecursively(coll).map: collObjects =>
 
 		val dataObjs = collObjects
 			.collect{ case dobj: DataObject => dobj}
@@ -136,7 +132,6 @@ class DataCite(
 			fundingReferences = Option(funders).filterNot(_.isEmpty),
 			geoLocations = geoLocations.filterNot(_.isEmpty)
 		)
-	)
 	end makeCollectionDoi
 
 	def toFundingReference(funding: Funding) = {

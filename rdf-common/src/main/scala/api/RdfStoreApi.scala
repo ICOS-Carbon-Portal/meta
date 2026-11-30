@@ -17,13 +17,10 @@ object RdfStoreApi:
 	val QuerySegment = "query"
 	val UpdateSegment = "update"
 
-	/** POST of DerivedMetadataRequest as JSON gives DerivedMetadataResponse */
-	val DerivedMetadataPath = "derived-metadata"
-	/** DELETE with `doi` URL parameter drops the DOI from the citation caches */
-	val DoiCacheSegment = "doi-cache"
-
 	/** POST with the message to report to writers as plain-text payload */
 	val AdminPath = "admin"
 	val ReadonlySegment = "readonly"
+	/** DELETE with `doi` URL parameter drops the DOI from the store's citation caches */
+	val DoiCacheSegment = "doi-cache"
 
 end RdfStoreApi

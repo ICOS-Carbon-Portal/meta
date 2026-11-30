@@ -4,12 +4,14 @@ import akka.event.{Logging, LoggingBus}
 import akka.http.scaladsl.model.StatusCodes
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
+import se.lu.nateko.cp.doi.Doi
 import se.lu.nateko.cp.meta.CpmetaJsonProtocol
 import se.lu.nateko.cp.meta.core.MetaCoreConfig
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
-import se.lu.nateko.cp.meta.api.DerivedMetadataClient
+import se.lu.nateko.cp.meta.services.citation.CitationClient
 import se.lu.nateko.cp.meta.services.upload.*
 
+import scala.concurrent.Future
 import java.net.URI
 import scala.language.implicitConversions
 
@@ -17,8 +19,9 @@ object DoiRoute extends CpmetaJsonProtocol{
 	def apply(
 		service: DoiService,
 		authRouting: AuthenticationRouting,
-		derivedMetadata: DerivedMetadataClient,
-		coreConf: MetaCoreConfig
+		doiCitClient: CitationClient,
+		coreConf: MetaCoreConfig,
+		dropStoreDoiCache: String => Future[Unit]
 	)(using logBus : LoggingBus): Route = {
 
 		val log = Logging.getLogger(logBus, this)
@@ -33,7 +36,7 @@ object DoiRoute extends CpmetaJsonProtocol{
 							onSuccess(service.createDraftDoi(uri)): doiV =>
 								doiV.result match
 									case None =>
-										val msg = s"No DOI created for resource with landing page $uri\n${doiV.errors.mkString("\n")}"
+										val msg = s"Resource with landing page $uri not found, no DOI created\n${doiV.errors.mkString("\n")}"
 										complete(StatusCodes.NotFound -> msg)
 									case Some(doi) =>
 										log.warning(s"Problems reading metadata for $uri:\n${doiV.errors.mkString("\n")}")
@@ -48,7 +51,8 @@ object DoiRoute extends CpmetaJsonProtocol{
 		pathPrefix("dois" / "dropCache"){
 			post{
 				path(Remaining){maybeDoi =>
-					onSuccess(derivedMetadata.dropDoiCache(maybeDoi)):
+					doiCitClient.dropCache(Doi.parse(maybeDoi).get)
+					onSuccess(dropStoreDoiCache(maybeDoi)):
 						complete(StatusCodes.OK)
 				}
 			} ~

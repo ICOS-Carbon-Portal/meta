@@ -4,21 +4,16 @@ import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
 import akka.http.scaladsl.Http
-import akka.http.scaladsl.marshallers.sprayjson.SprayJsonSupport.*
-import akka.http.scaladsl.marshalling.Marshal
-import akka.http.scaladsl.model.{HttpEntity, HttpMethods, HttpRequest, HttpResponse, RequestEntity, Uri}
+import akka.http.scaladsl.model.{HttpEntity, HttpMethods, HttpRequest, HttpResponse, Uri}
 import akka.http.scaladsl.unmarshalling.Unmarshal
 import org.eclipse.rdf4j.repository.Repository
-import se.lu.nateko.cp.meta.api.DerivedMetadataJsonProtocol.given
 import se.lu.nateko.cp.meta.api.RdfStoreApi.*
-import se.lu.nateko.cp.meta.api.{DerivedMetadataRequest, DerivedMetadataResponse, DerivedMetadataSource}
 import se.lu.nateko.cp.meta.utils.rdf4j.RemoteRepository
 
-import java.net.URI
 import scala.concurrent.{ExecutionContext, Future}
 
 /** Meta's access to the RDF store, through the HTTP API of its SPARQL endpoint at `endpoint` */
-class RdfStoreClient(val endpoint: Uri)(using system: ActorSystem) extends DerivedMetadataSource:
+class RdfStoreClient(val endpoint: Uri)(using system: ActorSystem):
 	private given ExecutionContext = system.dispatcher
 
 	def url(segments: String*): Uri = endpoint.withPath(Uri.Path("/" + segments.mkString("/")))
@@ -32,15 +27,8 @@ class RdfStoreClient(val endpoint: Uri)(using system: ActorSystem) extends Deriv
 	/** The public SPARQL endpoint, with per-client quotas and response caching */
 	val sparqlEndpoint: Uri = url(SparqlPath)
 
-	def resolve(resources: Seq[URI]): Future[DerivedMetadataResponse] =
-		for
-			entity <- Marshal(DerivedMetadataRequest(resources)).to[RequestEntity]
-			resp <- send(HttpRequest(HttpMethods.POST, url(DerivedMetadataPath), entity = entity))
-			response <- Unmarshal(resp).to[DerivedMetadataResponse]
-		yield response
-
 	def dropDoiCache(doi: String): Future[Unit] =
-		val uri = url(DerivedMetadataPath, DoiCacheSegment).withQuery(Uri.Query("doi" -> doi))
+		val uri = url(AdminPath, DoiCacheSegment).withQuery(Uri.Query("doi" -> doi))
 		send(HttpRequest(HttpMethods.DELETE, uri)).map(_.discardEntityBytes())
 
 	/** Makes the RDF store refuse writes with `message`, after dumping its SPARQL index and citation caches to disk */

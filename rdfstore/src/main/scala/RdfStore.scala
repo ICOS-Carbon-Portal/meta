@@ -4,7 +4,6 @@ import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
 import akka.http.scaladsl.Http
-import akka.http.scaladsl.marshallers.sprayjson.SprayJsonSupport.*
 import akka.http.scaladsl.marshalling.ToResponseMarshaller
 import akka.http.scaladsl.model.{StatusCodes, Uri}
 import akka.http.scaladsl.server.Directives.*
@@ -13,9 +12,8 @@ import org.eclipse.rdf4j.repository.sail.SailRepository
 import org.slf4j.LoggerFactory
 import se.lu.nateko.cp.doi.Doi
 import se.lu.nateko.cp.meta.CpmetaConfig
-import se.lu.nateko.cp.meta.api.DerivedMetadataJsonProtocol.given
 import se.lu.nateko.cp.meta.api.RdfStoreApi.*
-import se.lu.nateko.cp.meta.api.{DerivedMetadataRequest, PidFactory, RdfLensesConfig, SparqlQuery}
+import se.lu.nateko.cp.meta.api.{PidFactory, RdfLensesConfig, SparqlQuery}
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.instanceserver.StatementSource
 import se.lu.nateko.cp.meta.rdfstore.citation.CitationProvider
@@ -71,7 +69,7 @@ object RdfStore:
 			idxOpt <- indexDataFut
 			_ = sail.initSparqlMagicIndex(idxOpt)
 			sparqlServer = new Rdf4jSparqlServer(repo, config.sparql)
-			route = makeRoute(repo, citer.repo, DerivedMetadataService(citer), sail, sparqlServer, config)
+			route = makeRoute(repo, citer, sail, sparqlServer, config)
 			binding <- Http().newServerAt(conf.endpoint.httpBindInterface, conf.endpoint.port).bind(route)
 		yield
 			log.info(s"RDF store serves its SPARQL endpoint at ${binding.localAddress}")
@@ -116,7 +114,7 @@ object RdfStore:
 			val geoProvider = new GeoIndexProvider(using ExecutionContext.global)
 			Some(indexHandler -> geoProvider)
 
-		val sail = CpNotifyingSail(baseSail, idxFactories, citer, DerivedMetadataService(citer))
+		val sail = CpNotifyingSail(baseSail.fork(), idxFactories, citer)
 		val repo = new SailRepository(sail)
 		repo.init()
 		(repo, sail, citer)
@@ -124,32 +122,27 @@ object RdfStore:
 
 	private def makeRoute(
 		magicRepo: SailRepository,
-		vanillaRepo: org.eclipse.rdf4j.repository.Repository,
-		derived: DerivedMetadataService,
+		citer: CitationProvider,
 		sail: CpNotifyingSail,
 		sparqlServer: Rdf4jSparqlServer,
 		config: CpmetaConfig
 	)(using system: ActorSystem): Route =
 		given ExecutionContext = system.dispatcher
 		given ToResponseMarshaller[SparqlQuery] = sparqlServer.marshaller
-		val blockingExe = system.dispatchers.lookup(Rdf4jSparqlServer.QueryDispatcher)
 
 		SparqlRoute(config.sparql) ~
 		pathPrefix(RepositoriesPath):
 			pathPrefix(MagicRepo)(RepositoryRoute(magicRepo, allowUpdates = true)) ~
-			pathPrefix(VanillaRepo)(RepositoryRoute(vanillaRepo, allowUpdates = false))
+			pathPrefix(VanillaRepo)(RepositoryRoute(citer.repo, allowUpdates = false))
 		~
-		pathPrefix(DerivedMetadataPath):
-			pathEnd:
-				post:
-					entity(as[DerivedMetadataRequest]): req =>
-						complete(Future(derived.resolve(req.resources))(using blockingExe))
-			~
-			path(DoiCacheSegment):
-				delete:
-					parameter("doi"): doi =>
-						if derived.dropDoiCache(doi) then complete(StatusCodes.OK)
-						else complete(StatusCodes.BadRequest -> s"Invalid DOI: $doi")
+		path(AdminPath / DoiCacheSegment):
+			delete:
+				parameter("doi"): doi =>
+					Doi.parse(doi).toOption match
+						case Some(parsed) =>
+							citer.doiCiter.dropCache(parsed)
+							complete(StatusCodes.OK)
+						case None => complete(StatusCodes.BadRequest -> s"Invalid DOI: $doi")
 		~
 		path(AdminPath / ReadonlySegment):
 			(post & withoutRequestTimeout):

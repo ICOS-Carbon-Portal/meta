@@ -87,7 +87,6 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 			"for resource http://meta.icos-cp.eu/resources/people/Twomail_Person, but got 2"
 	)
 
-	/** Derived metadata as the RDF store would report it, by stub variant */
 	override def afterAll(): Unit = {
 		repo.shutDown()
 		sitesRepo.shutDown()

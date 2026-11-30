@@ -61,4 +61,23 @@ class CitationProviderTests extends AsyncFunSpec {
 			}
 		}
 	}
+
+	/** When the references of an item cannot be produced, querying the magic predicates without a bound
+	  * predicate (or via cpmeta:hasBiblioInfo) yields nothing, so the citation and licence served for the
+	  * bound predicates should be absent too.
+	  */
+	describe("citation and licence are absent when the references are absent for every "){
+		Seq("DataObject", "DocumentObject", "Collection").foreach{className =>
+			it(s"$className"){
+				allOfClass(className).map{iris =>
+					assert(iris.nonEmpty, s"no cpmeta:$className in the regression fixtures")
+					iris.filter(citer.getReferences(_).isEmpty).foreach{iri =>
+						assert(citer.getCitation(iri) === None, s"citation of $iri")
+						assert(citer.getLicence(iri) === None, s"licence of $iri")
+					}
+					succeed
+				}
+			}
+		}
+	}
 }

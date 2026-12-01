@@ -6,7 +6,7 @@ import akka.actor.ActorSystem
 import akka.http.scaladsl.marshalling.ToResponseMarshaller
 import akka.http.scaladsl.model.StatusCodes
 import akka.http.scaladsl.server.Directives.*
-import akka.http.scaladsl.server.Route
+import akka.http.scaladsl.server.{Directive0, Route}
 import org.eclipse.rdf4j.repository.sail.SailRepository
 import org.slf4j.LoggerFactory
 import se.lu.nateko.cp.doi.Doi
@@ -23,6 +23,8 @@ import se.lu.nateko.cp.meta.services.citation.CitationClient.{CitationCache, Doi
 import se.lu.nateko.cp.meta.services.citation.CitationClientImpl
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.MessageDigest
 import scala.concurrent.{ExecutionContext, Future, blocking}
 
 /**
@@ -31,6 +33,7 @@ import scala.concurrent.{ExecutionContext, Future, blocking}
  *
  * `publicRoute` is the public SPARQL endpoint, with per-client quotas and response caching.
  * `privateRoute` gives unrestricted read/write access to the store, and must not be reachable by the public.
+ * It only serves requests carrying the store's secret in the `SecretCookie` cookie (see RdfStoreApi), and rejects all others.
  */
 final class RdfStore private (val publicRoute: Route, val privateRoute: Route, stopStore: () => Unit):
 	def route: Route = publicRoute ~ privateRoute
@@ -41,10 +44,10 @@ object RdfStore:
 
 	/**
 	 * Opens (or freshly initializes) the triple store, restores or builds the SPARQL magic index,
-	 * and makes the routes of the store's HTTP API.
+	 * and makes the routes of the store's HTTP API, with `secret` guarding the private ones.
 	 * A freshly initialized store has no magic index; it is to be restarted after the initial data has been written.
 	 */
-	def start(config: CpmetaConfig)(using system: ActorSystem): Future[RdfStore] =
+	def start(config: CpmetaConfig, secret: String)(using system: ActorSystem): Future[RdfStore] =
 		given ExecutionContext = system.dispatcher
 		given EnvriConfigs = config.core.envriConfigs
 		val conf = config.rdfStorage
@@ -75,7 +78,7 @@ object RdfStore:
 			given ToResponseMarshaller[SparqlQuery] = sparqlServer.marshaller
 			new RdfStore(
 				SparqlRoute(config.sparql),
-				makePrivateRoute(repo, citer, sail),
+				requireSecret(secret)(makePrivateRoute(repo, citer, sail)),
 				() =>
 					try sparqlServer.shutdown()
 					finally repo.shutDown()
@@ -116,6 +119,11 @@ object RdfStore:
 		repo.init()
 		(repo, sail, citer)
 	end openRepo
+
+	private def requireSecret(secret: String): Directive0 =
+		val expected = secret.getBytes(UTF_8)
+		optionalCookie(SecretCookie).require:
+			_.exists(cookie => MessageDigest.isEqual(cookie.value.getBytes(UTF_8), expected))
 
 	private def makePrivateRoute(
 		magicRepo: SailRepository,

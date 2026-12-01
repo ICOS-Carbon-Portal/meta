@@ -15,6 +15,7 @@ import se.lu.nateko.cp.meta.routes.MainRoute
 import se.lu.nateko.cp.meta.services.RdfStoreClient
 import se.lu.nateko.cp.meta.services.citation.CitationClient.{readCitCache, readDoiCache}
 
+import java.security.SecureRandom
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 
@@ -32,11 +33,17 @@ object Main extends App with CpmetaJsonProtocol{
 	// the RDF store is served by meta's own HTTP server, which meta itself uses as the store's endpoint
 	private val metaRoute = Promise[Route]()
 
+	// authenticates meta's requests to the private routes of the RDF store
+	private val rdfStoreSecret: String =
+		val bytes = new Array[Byte](64)
+		SecureRandom().nextBytes(bytes)
+		bytes.map(b => f"$b%02x").mkString
+
 	val startup = for(
-		store <- RdfStore.start(config);
+		store <- RdfStore.start(config, rdfStoreSecret);
 		binding <- Http().newServerAt(config.httpBindInterface, config.port).bind(MainRoute.withRdfStore(store, metaRoute.future));
 		(citCache, doiCache) <- readCitCache().zip(readDoiCache());
-		db <- metaFactory(citCache, doiCache, config, RdfStoreClient(localEndpoint(binding)));
+		db <- metaFactory(citCache, doiCache, config, RdfStoreClient(localEndpoint(binding), rdfStoreSecret));
 		metaflow <- Future.fromTry(MetaFlow.initiate(db, config));
 		_ = metaRoute.success(MainRoute(db, metaflow, config))
 	) yield {

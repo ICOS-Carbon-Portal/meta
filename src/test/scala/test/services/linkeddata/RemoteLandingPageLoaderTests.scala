@@ -38,10 +38,10 @@ class RemoteLandingPageLoaderTests extends AnyFunSpec:
 		given EnvriConfigs = config.core.envriConfigs
 		val fixture = Fixture.createRepo()
 		try
-			val store = Await.result(RdfStore.start(config), 30.seconds)
+			val store = Await.result(RdfStore.start(config, "test-secret"), 30.seconds)
 			val binding = Await.result(Http().newServerAt("127.0.0.1", 0).bind(store.route), 10.seconds)
 			try
-				val client = RdfStoreClient(Uri.from(scheme = "http", host = "127.0.0.1", port = binding.localAddress.getPort))
+				val client = RdfStoreClient(Uri.from(scheme = "http", host = "127.0.0.1", port = binding.localAddress.getPort), "test-secret")
 				try
 					Using.resources(fixture.getConnection(), client.magicRepo.getConnection()) { (source, target) =>
 						Using.resource(source.getStatements(null, null, null))(target.add(_))

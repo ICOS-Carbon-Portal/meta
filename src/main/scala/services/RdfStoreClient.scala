@@ -4,6 +4,7 @@ import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
 import akka.http.scaladsl.Http
+import akka.http.scaladsl.model.headers.Cookie
 import akka.http.scaladsl.model.{HttpEntity, HttpMethods, HttpRequest, HttpResponse, Uri}
 import akka.http.scaladsl.unmarshalling.Unmarshal
 import org.eclipse.rdf4j.repository.Repository
@@ -12,9 +13,10 @@ import se.lu.nateko.cp.meta.utils.rdf4j.RemoteRepository
 
 import scala.concurrent.{ExecutionContext, Future}
 
-/** Meta's access to the RDF store, through the HTTP API of its SPARQL endpoint at `endpoint` */
-class RdfStoreClient(val endpoint: Uri)(using system: ActorSystem):
+/** Meta's access to the RDF store, through the HTTP API of its SPARQL endpoint at `endpoint`, authenticated by `secret` */
+class RdfStoreClient(val endpoint: Uri, secret: String)(using system: ActorSystem):
 	private given ExecutionContext = system.dispatcher
+	private val secretCookie = Cookie(SecretCookie -> secret)
 
 	def url(segments: String*): Uri = endpoint.withPath(Uri.Path("/" + segments.mkString("/")))
 
@@ -39,9 +41,9 @@ class RdfStoreClient(val endpoint: Uri)(using system: ActorSystem):
 
 	private def sparqlRepo(name: String, writable: Boolean): Repository =
 		val updateUrl = Option.when(writable)(url(RepositoriesPath, name, UpdateSegment).toString)
-		RemoteRepository(url(RepositoriesPath, name, QuerySegment).toString, updateUrl)
+		RemoteRepository(url(RepositoriesPath, name, QuerySegment).toString, updateUrl, Map(secretCookie.name -> secretCookie.value))
 
-	private def send(req: HttpRequest): Future[HttpResponse] = Http().singleRequest(req).flatMap: resp =>
+	private def send(req: HttpRequest): Future[HttpResponse] = Http().singleRequest(req.addHeader(secretCookie)).flatMap: resp =>
 		if resp.status.isSuccess then Future.successful(resp)
 		else Unmarshal(resp).to[String].flatMap: msg =>
 			Future.failed(Exception(s"RDF store responded to ${req.method.value} ${req.uri} with ${resp.status}: $msg"))

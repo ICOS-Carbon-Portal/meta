@@ -7,11 +7,17 @@ import org.eclipse.rdf4j.repository.base.{RepositoryConnectionWrapper, Repositor
 import org.eclipse.rdf4j.repository.sparql.SPARQLRepository
 import org.eclipse.rdf4j.repository.{Repository, RepositoryConnection, RepositoryException}
 
-/** A repository served over the SPARQL 1.1 protocol, at a query endpoint and possibly an update endpoint */
+import scala.jdk.CollectionConverters.MapHasAsJava
+
+/**
+ * A repository served over the SPARQL 1.1 protocol, at a query endpoint and possibly an update endpoint.
+ * `headers` are added to every request to the endpoints.
+ */
 object RemoteRepository:
 
-	def apply(queryUrl: String, updateUrl: Option[String]): Repository =
+	def apply(queryUrl: String, updateUrl: Option[String], headers: Map[String, String] = Map.empty): Repository =
 		val sparqlRepo = updateUrl.fold(SPARQLRepository(queryUrl))(SPARQLRepository(queryUrl, _))
+		sparqlRepo.setAdditionalHttpHeaders(headers.asJava)
 		val repo = new UnwrappingRepository(sparqlRepo)
 		repo.init()
 		repo

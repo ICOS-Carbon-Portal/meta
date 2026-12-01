@@ -23,4 +23,7 @@ object RdfStoreApi:
 	/** DELETE with `doi` URL parameter drops the DOI from the store's citation caches */
 	val DoiCacheSegment = "doi-cache"
 
+	/** The cookie with the store's secret, which the requests to all but the public SPARQL endpoint must carry */
+	val SecretCookie = "rdfstore-secret"
+
 end RdfStoreApi

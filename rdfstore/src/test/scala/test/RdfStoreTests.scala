@@ -4,7 +4,7 @@ import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
 import akka.http.scaladsl.Http
-import akka.http.scaladsl.model.headers.Accept
+import akka.http.scaladsl.model.headers.{Accept, Cookie}
 import akka.http.scaladsl.model.{HttpMethods, HttpRequest, MediaRange, MediaType, StatusCodes, Uri}
 import akka.http.scaladsl.unmarshalling.Unmarshal
 import org.apache.commons.io.FileUtils
@@ -46,7 +46,9 @@ class RdfStoreTests extends AnyFunSpec with BeforeAndAfterAll {
 		))
 	}
 
-	private val store = await(RdfStore.start(config))
+	private val secret = "test-secret"
+	private val secretHeaders = Map("Cookie" -> s"$SecretCookie=$secret")
+	private val store = await(RdfStore.start(config, secret))
 	private val binding = await(Http().newServerAt("127.0.0.1", 0).bind(store.route))
 
 	override def afterAll(): Unit =
@@ -63,8 +65,8 @@ class RdfStoreTests extends AnyFunSpec with BeforeAndAfterAll {
 
 	describe("repository endpoints") {
 		it("let meta write to the magic repository and read from the vanilla one") {
-			val magic = RemoteRepository(url(RepositoriesPath, MagicRepo, QuerySegment), Some(url(RepositoriesPath, MagicRepo, UpdateSegment)))
-			val vanilla = RemoteRepository(url(RepositoriesPath, VanillaRepo, QuerySegment), None)
+			val magic = RemoteRepository(url(RepositoriesPath, MagicRepo, QuerySegment), Some(url(RepositoriesPath, MagicRepo, UpdateSegment)), secretHeaders)
+			val vanilla = RemoteRepository(url(RepositoriesPath, VanillaRepo, QuerySegment), None, secretHeaders)
 			try
 				val f = magic.getValueFactory
 				val writer = Rdf4jInstanceServer(magic, graph)
@@ -79,8 +81,8 @@ class RdfStoreTests extends AnyFunSpec with BeforeAndAfterAll {
 
 	describe("derived statements through RDF4J") {
 		it("exposes citations and licences through SPARQL and keeps vanilla reads unenriched") {
-			val magic = RemoteRepository(url(RepositoriesPath, MagicRepo, QuerySegment), Some(url(RepositoriesPath, MagicRepo, UpdateSegment)))
-			val vanilla = RemoteRepository(url(RepositoriesPath, VanillaRepo, QuerySegment), None)
+			val magic = RemoteRepository(url(RepositoriesPath, MagicRepo, QuerySegment), Some(url(RepositoriesPath, MagicRepo, UpdateSegment)), secretHeaders)
+			val vanilla = RemoteRepository(url(RepositoriesPath, VanillaRepo, QuerySegment), None, secretHeaders)
 			val fixture = Fixture.createRepo()
 			try
 				Using.resources(fixture.getConnection(), magic.getConnection()) { (source, target) =>
@@ -115,9 +117,20 @@ class RdfStoreTests extends AnyFunSpec with BeforeAndAfterAll {
 		it("accepts a valid DOI and rejects an invalid one") {
 			Seq("10.18160/TEST-DOI" -> StatusCodes.OK, "invalid" -> StatusCodes.BadRequest).foreach { (doi, expected) =>
 				val uri = Uri(url(AdminPath, DoiCacheSegment)).withQuery(Uri.Query("doi" -> doi))
-				val resp = await(Http().singleRequest(HttpRequest(HttpMethods.DELETE, uri)))
+				val resp = await(Http().singleRequest(HttpRequest(HttpMethods.DELETE, uri, Seq(Cookie(SecretCookie -> secret)))))
 				resp.discardEntityBytes()
 				assert(resp.status === expected)
+			}
+		}
+	}
+
+	describe("private endpoints") {
+		it("reject requests without the right secret") {
+			val uri = Uri(url(AdminPath, DoiCacheSegment)).withQuery(Uri.Query("doi" -> "10.18160/TEST-DOI"))
+			Seq(Nil, Seq(Cookie(SecretCookie -> "wrong"))).foreach { headers =>
+				val resp = await(Http().singleRequest(HttpRequest(HttpMethods.DELETE, uri, headers)))
+				resp.discardEntityBytes()
+				assert(resp.status === StatusCodes.NotFound)
 			}
 		}
 	}

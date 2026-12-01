@@ -3,11 +3,13 @@ package se.lu.nateko.cp.meta.test.services.linkeddata
 import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
+import akka.http.scaladsl.Http
+import akka.http.scaladsl.model.Uri
 import eu.icoscp.envri.Envri
 import org.apache.commons.io.FileUtils
 import org.eclipse.rdf4j.repository.Repository
 import org.scalatest.funspec.AnyFunSpec
-import se.lu.nateko.cp.meta.{MetaDb, RdfStoreEndpointConfig}
+import se.lu.nateko.cp.meta.MetaDb
 import se.lu.nateko.cp.meta.api.HandleNetClient
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.rdfstore.RdfStore
@@ -30,16 +32,16 @@ class RemoteLandingPageLoaderTests extends AnyFunSpec:
 		val conf = TestConfig.metaConfig
 		val config = conf.copy(rdfStorage = conf.rdfStorage.copy(
 			path = dir.toString, lmdb = None, recreateAtStartup = false,
-			disableCpIndex = true, recreateCpIndexAtStartup = false,
-			endpoint = RdfStoreEndpointConfig("127.0.0.1", 0)
+			disableCpIndex = true, recreateCpIndexAtStartup = false
 		))
 		given Envri = Envri.ICOS
 		given EnvriConfigs = config.core.envriConfigs
 		val fixture = Fixture.createRepo()
 		try
 			val store = Await.result(RdfStore.start(config), 30.seconds)
+			val binding = Await.result(Http().newServerAt("127.0.0.1", 0).bind(store.route), 10.seconds)
 			try
-				val client = RdfStoreClient(store.endpoint)
+				val client = RdfStoreClient(Uri.from(scheme = "http", host = "127.0.0.1", port = binding.localAddress.getPort))
 				try
 					Using.resources(fixture.getConnection(), client.magicRepo.getConnection()) { (source, target) =>
 						Using.resource(source.getStatements(null, null, null))(target.add(_))
@@ -69,7 +71,9 @@ class RemoteLandingPageLoaderTests extends AnyFunSpec:
 					assert(actual.result === expected.result)
 					assert(actual.errors === expected.errors)
 				finally client.shutDown()
-			finally store.stop()
+			finally
+				Await.result(binding.unbind(), 10.seconds)
+				store.stop()
 		finally
 			fixture.shutDown()
 			Await.ready(system.terminate(), 10.seconds)

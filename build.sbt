@@ -143,7 +143,7 @@ lazy val rdfCommon = (project in file("rdf-common"))
 		) ++ commonTestDependencies
 	)
 
-/** The RDF store. Its only public API is starting its SPARQL endpoint, see se.lu.nateko.cp.meta.rdfstore.RdfStore */
+/** The RDF store. Its only public API is starting it and serving its HTTP routes, see se.lu.nateko.cp.meta.rdfstore.RdfStore */
 lazy val rdfstore = (project in file("rdfstore"))
 	.dependsOn(rdfCommon, rdfCommon % "test->test")
 	.settings(

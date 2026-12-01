@@ -22,7 +22,7 @@ import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Ingestion, RdfXmlFileIn
 import se.lu.nateko.cp.meta.instanceserver.Rdf4jInstanceServer
 import se.lu.nateko.cp.meta.utils.async.executeSequentially
 import akka.Done
-import se.lu.nateko.cp.meta.{LmdbConfig, RdfStorageConfig, RdfStoreEndpointConfig}
+import se.lu.nateko.cp.meta.{LmdbConfig, RdfStorageConfig}
 
 import java.nio.file.{Files, Path}
 import scala.concurrent.duration.Duration
@@ -152,8 +152,7 @@ private def makeSail(dir: Path)(using ExecutionContext)(using system: ActorSyste
 		recreateAtStartup = false,
 		indices = metaConf.rdfStorage.indices,
 		disableCpIndex = false,
-		recreateCpIndexAtStartup = true,
-		endpoint = RdfStoreEndpointConfig("127.0.0.1", 0)
+		recreateCpIndexAtStartup = true
 	)
 
 	val (freshInit, base) = StorageSail.apply(rdfConf)

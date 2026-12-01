@@ -22,7 +22,7 @@ import se.lu.nateko.cp.meta.core.data.JsonSupport.given
 import spray.json.*
 import scala.util.Using
 import se.lu.nateko.cp.meta.utils.rdf4j.RemoteRepository
-import se.lu.nateko.cp.meta.{LmdbConfig, RdfStoreEndpointConfig}
+import se.lu.nateko.cp.meta.LmdbConfig
 
 import java.nio.file.Files
 import scala.concurrent.duration.DurationInt
@@ -42,20 +42,21 @@ class RdfStoreTests extends AnyFunSpec with BeforeAndAfterAll {
 			path = storageDir.toString,
 			recreateAtStartup = false,
 			disableCpIndex = true,
-			recreateCpIndexAtStartup = false,
-			endpoint = RdfStoreEndpointConfig("127.0.0.1", 0)
+			recreateCpIndexAtStartup = false
 		))
 	}
 
 	private val store = await(RdfStore.start(config))
+	private val binding = await(Http().newServerAt("127.0.0.1", 0).bind(store.route))
 
 	override def afterAll(): Unit =
+		await(binding.unbind())
 		store.stop()
 		FileUtils.deleteDirectory(storageDir.toFile)
 		system.terminate()
 
 	private def await[T](fut: Future[T]): T = Await.result(fut, 30.seconds)
-	private def url(segments: String*): String = store.endpoint.withPath(Uri.Path("/" + segments.mkString("/"))).toString
+	private def url(segments: String*): String = Uri.from(scheme = "http", host = "127.0.0.1", port = binding.localAddress.getPort).withPath(Uri.Path("/" + segments.mkString("/"))).toString
 
 	private val graph = "http://meta.icos-cp.eu/resources/test/"
 	private val thing = "http://meta.icos-cp.eu/resources/test/thing"

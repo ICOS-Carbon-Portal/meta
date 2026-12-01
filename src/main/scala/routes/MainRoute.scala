@@ -10,12 +10,14 @@ import akka.stream.Materializer
 import io.sentry.Sentry
 import se.lu.nateko.cp.meta.core.data.{EnvriConfig, EnvriConfigs}
 import se.lu.nateko.cp.meta.metaflow.MetaFlow
+import se.lu.nateko.cp.meta.rdfstore.RdfStore
 import se.lu.nateko.cp.meta.services.Rdf4jSparqlRunner
 import se.lu.nateko.cp.meta.services.upload.DoiService
 import se.lu.nateko.cp.meta.services.upload.PageContentMarshalling.errorMarshaller
 import se.lu.nateko.cp.meta.{CpmetaConfig, MetaDb}
 
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{ExecutionContext, Future}
+import scala.util.Success
 
 object MainRoute {
 
@@ -29,6 +31,19 @@ object MainRoute {
 				complete(StatusCodes.InternalServerError -> ex)
 			}
 	}
+
+	/**
+	 * The routes of the RDF store, followed by those of meta once `metaRoute` is ready (until then, 503).
+	 * The store's private routes are only served to requests that have not been proxied from the outside.
+	 */
+	def withRdfStore(store: RdfStore, metaRoute: Future[Route]): Route =
+		store.publicRoute ~
+		AuthenticationRouting.optEnsureLocalRequest(store.privateRoute) ~
+		{ctxt =>
+			metaRoute.value match
+				case Some(Success(route)) => route(ctxt)
+				case _ => ctxt.complete(StatusCodes.ServiceUnavailable -> "Metadata service is starting up, please try again later")
+		}
 
 	def apply(db: MetaDb, metaFlow: MetaFlow, config: CpmetaConfig)(using sys: ActorSystem, ctxt: ExecutionContext): Route =
 

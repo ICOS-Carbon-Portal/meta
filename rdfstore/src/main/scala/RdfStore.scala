@@ -3,9 +3,8 @@ package se.lu.nateko.cp.meta.rdfstore
 import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
-import akka.http.scaladsl.Http
 import akka.http.scaladsl.marshalling.ToResponseMarshaller
-import akka.http.scaladsl.model.{StatusCodes, Uri}
+import akka.http.scaladsl.model.StatusCodes
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
 import org.eclipse.rdf4j.repository.sail.SailRepository
@@ -24,14 +23,17 @@ import se.lu.nateko.cp.meta.services.citation.CitationClient.{CitationCache, Doi
 import se.lu.nateko.cp.meta.services.citation.CitationClientImpl
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 
-import scala.concurrent.duration.DurationInt
-import scala.concurrent.{Await, ExecutionContext, Future, blocking}
+import scala.concurrent.{ExecutionContext, Future, blocking}
 
 /**
- * A running RDF store, serving its SPARQL endpoint over HTTP at `endpoint` (see RdfStoreApi for the paths).
- * Starting the store, and stopping it, is all there is to its API; everything else goes through the endpoint.
+ * A running RDF store, whose HTTP API (see RdfStoreApi for the paths) is to be served by the embedding application.
+ * Starting the store, and stopping it, is all there is to its API; everything else goes through its routes.
+ *
+ * `publicRoute` is the public SPARQL endpoint, with per-client quotas and response caching.
+ * `privateRoute` gives unrestricted read/write access to the store, and must not be reachable by the public.
  */
-final class RdfStore private (val endpoint: Uri, stopStore: () => Unit):
+final class RdfStore private (val publicRoute: Route, val privateRoute: Route, stopStore: () => Unit):
+	def route: Route = publicRoute ~ privateRoute
 	def stop(): Unit = stopStore()
 
 object RdfStore:
@@ -39,7 +41,7 @@ object RdfStore:
 
 	/**
 	 * Opens (or freshly initializes) the triple store, restores or builds the SPARQL magic index,
-	 * and starts serving the SPARQL endpoint on `config.rdfStorage.endpoint`.
+	 * and makes the routes of the store's HTTP API.
 	 * A freshly initialized store has no magic index; it is to be restarted after the initial data has been written.
 	 */
 	def start(config: CpmetaConfig)(using system: ActorSystem): Future[RdfStore] =
@@ -68,20 +70,15 @@ object RdfStore:
 			(repo, sail, citer) <- Future(blocking(openRepo(config, citCache, doiCache)))
 			idxOpt <- indexDataFut
 			_ = sail.initSparqlMagicIndex(idxOpt)
-			sparqlServer = new Rdf4jSparqlServer(repo, config.sparql)
-			route = makeRoute(repo, citer, sail, sparqlServer, config)
-			binding <- Http().newServerAt(conf.endpoint.httpBindInterface, conf.endpoint.port).bind(route)
 		yield
-			log.info(s"RDF store serves its SPARQL endpoint at ${binding.localAddress}")
-			val host = conf.endpoint.httpBindInterface match
-				case "0.0.0.0" => "127.0.0.1"
-				case iface => iface
-			val endpoint = Uri.from(scheme = "http", host = host, port = binding.localAddress.getPort)
-			new RdfStore(endpoint, () =>
-				try Await.result(binding.unbind(), 10.seconds)
-				finally
-					sparqlServer.shutdown()
-					repo.shutDown()
+			val sparqlServer = new Rdf4jSparqlServer(repo, config.sparql)
+			given ToResponseMarshaller[SparqlQuery] = sparqlServer.marshaller
+			new RdfStore(
+				SparqlRoute(config.sparql),
+				makePrivateRoute(repo, citer, sail),
+				() =>
+					try sparqlServer.shutdown()
+					finally repo.shutDown()
 			)
 	end start
 
@@ -120,17 +117,13 @@ object RdfStore:
 		(repo, sail, citer)
 	end openRepo
 
-	private def makeRoute(
+	private def makePrivateRoute(
 		magicRepo: SailRepository,
 		citer: CitationProvider,
-		sail: CpNotifyingSail,
-		sparqlServer: Rdf4jSparqlServer,
-		config: CpmetaConfig
+		sail: CpNotifyingSail
 	)(using system: ActorSystem): Route =
 		given ExecutionContext = system.dispatcher
-		given ToResponseMarshaller[SparqlQuery] = sparqlServer.marshaller
 
-		SparqlRoute(config.sparql) ~
 		pathPrefix(RepositoriesPath):
 			pathPrefix(MagicRepo)(RepositoryRoute(magicRepo, allowUpdates = true)) ~
 			pathPrefix(VanillaRepo)(RepositoryRoute(citer.repo, allowUpdates = false))
@@ -149,6 +142,6 @@ object RdfStore:
 				entity(as[String]): msg =>
 					onSuccess(sail.makeReadonlyDumpIndexAndCaches(msg)): outcome =>
 						complete(outcome)
-	end makeRoute
+	end makePrivateRoute
 
 end RdfStore

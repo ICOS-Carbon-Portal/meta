@@ -114,6 +114,14 @@ lazy val meta = (project in file("."))
 		version := "0.11.0",
 		scalacOptions ++= (commonScalacOptions ++ Seq("-Wconf:src=.*(html|xml):s")),
 
+		// rdf-common and rdfstore are compiled as part of meta until they become sbt projects of their own
+		Compile / unmanagedSourceDirectories ++= Seq("rdf-common", "rdfstore").flatMap{dir =>
+			Seq(baseDirectory.value / dir / "src/main/scala", baseDirectory.value / dir / "src/main/java")
+		},
+		Compile / unmanagedResourceDirectories ++= Seq("rdf-common", "rdfstore").map(dir => baseDirectory.value / dir / "src/main/resources"),
+		Test / unmanagedSourceDirectories ++= Seq("rdf-common", "rdfstore").map(dir => baseDirectory.value / dir / "src/test/scala"),
+		Test / unmanagedResourceDirectories ++= Seq("rdf-common", "rdfstore").map(dir => baseDirectory.value / dir / "src/test/resources"),
+
 		excludeDependencies ++= Seq(
 			ExclusionRule("com.github.jsonld-java", "jsonld-java"),
 			ExclusionRule("jakarta.activation", "jakarta.activation-api"),
@@ -149,6 +157,7 @@ lazy val meta = (project in file("."))
 			"com.github.workingDog" %% "scalakml"                           % "1.5"           % "test" exclude("org.scala-lang.modules", "scala-xml_2.13") cross CrossVersion.for3Use2_13,
 			"com.typesafe.akka"     %% "akka-http-testkit"                  % akkaHttpVersion % "test" excludeAll("io.spray") cross CrossVersion.for3Use2_13,
 			"com.typesafe.akka"     %% "akka-stream-testkit"                % akkaVersion     % "test" cross CrossVersion.for3Use2_13,
+			"org.jsoup"              % "jsoup"                              % "1.18.3"        % "test",
 			"org.scalatest"         %% "scalatest"                          % "3.2.11"        % "test",
 			"org.scalacheck"        %% "scalacheck"                         % "1.18.0"        % "test",
 			"org.locationtech.jts"   % "jts-core"                           % "1.19.0",
@@ -248,7 +257,7 @@ lazy val uploadgui = (project in file("uploadgui"))
 				"core/src/main/scala/data/Envri.scala",
 				"core/src/main/scala/data/GeoFeatures.scala",
 				"core/src/main/scala/data/package.scala",
-				"src/main/scala/OntoConstants.scala",
+				"rdf-common/src/main/scala/OntoConstants.scala",
 				"src/main/scala/UploadDtos.scala",
 			).map(path => new java.io.File(path).getAbsoluteFile)
 		}

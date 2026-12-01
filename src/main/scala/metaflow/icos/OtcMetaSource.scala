@@ -11,7 +11,7 @@ import se.lu.nateko.cp.meta.api.{CustomVocab, SparqlQuery, SparqlRunner, UriId}
 import se.lu.nateko.cp.meta.core.data.{InstrumentDeployment as _, *}
 import se.lu.nateko.cp.meta.instanceserver.WriteNotifyingInstanceServer
 import se.lu.nateko.cp.meta.metaflow.*
-import se.lu.nateko.cp.meta.services.{CpVocab, MetadataException}
+import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab, MetadataException}
 import se.lu.nateko.cp.meta.utils.Validated
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
@@ -283,11 +283,8 @@ class OtcMetaSource(
 			for(
 				modelOpt <- qresValue(b, "model").flatMap(parseString).optional;
 				deviceNameOpt <- qresValue(b, "deviceName").flatMap(parseString).optional;
-				model <- (modelOpt.orElse(deviceNameOpt) match
-					case Some(label) => Validated.ok(label)
-					case None => Validated.ok(TcMetaSource.defaultInstrModel)
-				);
-				sn <- qresValue(b, "serNum").flatMap(parseString).orElse(TcMetaSource.defaultSerialNum);
+				model = modelOpt.orElse(deviceNameOpt).getOrElse(CpmetaVocab.defaultInstrModel);
+				sn <- qresValue(b, "serNum").flatMap(parseString).orElse(CpmetaVocab.defaultSerialNum);
 				nameOpt <- qresValue(b, "name").flatMap(parseString).optional;
 				vendorOpt <- qresValue(b, "vendor").collect{case iri: IRI => iri}.optional;
 				ownerOpt <- qresValue(b, "owner").collect{case iri: IRI => iri}.optional

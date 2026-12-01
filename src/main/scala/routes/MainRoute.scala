@@ -36,7 +36,6 @@ object MainRoute {
 		given EnvriConfigs = config.core.envriConfigs
 
 		val sparqler = new Rdf4jSparqlRunner(db.magicRepo)
-		val sparqlRoute = SparqlProxyRoute(db.rdfStore.sparqlEndpoint)
 
 		val staticRoute = StaticRoute(sparqler, config.onto)
 		val authRouting = new AuthenticationRouting(config.auth)
@@ -61,7 +60,6 @@ object MainRoute {
 		).route
 
 		handleExceptions(exceptionHandler){
-			sparqlRoute ~
 			metaEntryRoute ~
 			uploadRoute ~
 			doiRoute ~

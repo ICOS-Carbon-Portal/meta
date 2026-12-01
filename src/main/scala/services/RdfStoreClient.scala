@@ -24,9 +24,6 @@ class RdfStoreClient(val endpoint: Uri)(using system: ActorSystem):
 	/** The stored statements only. Read-only. */
 	val vanillaRepo: Repository = sparqlRepo(VanillaRepo, writable = false)
 
-	/** The public SPARQL endpoint, with per-client quotas and response caching */
-	val sparqlEndpoint: Uri = url(SparqlPath)
-
 	def dropDoiCache(doi: String): Future[Unit] =
 		val uri = url(AdminPath, DoiCacheSegment).withQuery(Uri.Query("doi" -> doi))
 		send(HttpRequest(HttpMethods.DELETE, uri)).map(_.discardEntityBytes())

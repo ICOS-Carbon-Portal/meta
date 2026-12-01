@@ -13,8 +13,6 @@ import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.*
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.DofPattern.*
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.DofPatternFusion.*
 
 import HierarchicalBitmap.{EqualsFilter, IntervalFilter}
 import PatternFinder.*

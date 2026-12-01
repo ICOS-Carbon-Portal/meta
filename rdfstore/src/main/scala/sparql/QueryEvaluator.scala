@@ -27,29 +27,31 @@ private[rdfstore] trait QueryEvaluator[Q <: Query] {
 	): Source[ByteString, NotUsed] = QueryStreaming.source(this, getConnection, queryStr, dispatcher, onFinish, dataset)
 }
 
-private[rdfstore] class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvaluator[TupleQuery] {
+private[rdfstore] object QueryEvaluator:
 
-	override def evaluate(query: TupleQuery, os: OutputStream): ResultWriting[?] = {
-		val resultWriter = wf.getWriter(os)
-		val tupleRes = query.evaluate()
-		ResultWriting(tupleRes, resultWriter.startQueryResult(tupleRes.getBindingNames()), resultWriter.handleSolution, resultWriter.endQueryResult)
+	class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvaluator[TupleQuery] {
+
+		override def evaluate(query: TupleQuery, os: OutputStream): ResultWriting[?] = {
+			val resultWriter = wf.getWriter(os)
+			val tupleRes = query.evaluate()
+			ResultWriting(tupleRes, resultWriter.startQueryResult(tupleRes.getBindingNames()), resultWriter.handleSolution, resultWriter.endQueryResult)
+		}
 	}
-}
 
 
-private[rdfstore] class GraphQueryEvaluator(wf: RDFWriterFactory) extends QueryEvaluator[GraphQuery] {
+	class GraphQueryEvaluator(wf: RDFWriterFactory) extends QueryEvaluator[GraphQuery] {
 
-	override def evaluate(query: GraphQuery, os: OutputStream): ResultWriting[?] = {
-		val resultWriter = wf.getWriter(os)
-		val graphRes = query.evaluate()
-		ResultWriting(
-			graphRes,
-			{
-				resultWriter.startRDF()
-				graphRes.getNamespaces().forEach(resultWriter.handleNamespace)
-			},
-			resultWriter.handleStatement,
-			resultWriter.endRDF
-		)
+		override def evaluate(query: GraphQuery, os: OutputStream): ResultWriting[?] = {
+			val resultWriter = wf.getWriter(os)
+			val graphRes = query.evaluate()
+			ResultWriting(
+				graphRes,
+				{
+					resultWriter.startRDF()
+					graphRes.getNamespaces().forEach(resultWriter.handleNamespace)
+				},
+				resultWriter.handleStatement,
+				resultWriter.endRDF
+			)
+		}
 	}
-}

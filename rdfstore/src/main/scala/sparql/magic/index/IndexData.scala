@@ -23,8 +23,9 @@ import se.lu.nateko.cp.meta.instanceserver.StatementSource
 import se.lu.nateko.cp.meta.services.CpVocab
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.StringHierarchicalBitmap.StringGeo
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.ObjInfo
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.CpIndex.ObjInfo
 import se.lu.nateko.cp.meta.utils.parseCommaSepList
 import se.lu.nateko.cp.meta.utils.parseJsonStringArray
 import se.lu.nateko.cp.meta.utils.rdf4j.===
@@ -37,21 +38,12 @@ import scala.collection.IndexedSeq as IndSeq
 import scala.collection.mutable.AnyRefMap
 import scala.collection.mutable.ArrayBuffer
 
+import IndexData.*
+
 // Categories listed here are retained, even if the associated bitmap is empty.
 // Currently used for keeping track of Specs that have been seen, even if no objects are
 // associed with them, or the last object is removed.
 private val retainedCategoryKeys: Seq[CategProp] = Seq(Spec)
-
-private[rdfstore] final class DataStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataStart)
-private[rdfstore] final class DataEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataEnd)
-private[rdfstore] final class SubmStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionStart)
-private[rdfstore] final class SubmEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionEnd)
-private[rdfstore] final class FileNameGeo(objs: IndSeq[ObjEntry]) extends StringGeo(objs.apply(_).fName)
-
-private[rdfstore] final case class StatKey(spec: IRI, submitter: IRI, station: Option[IRI], site: Option[IRI])
-private[rdfstore] final case class StatEntry(key: StatKey, count: Int)
-
-private[rdfstore] def emptyBitmap = MutableRoaringBitmap.bitmapOf()
 
 private[rdfstore] final class IndexData(nObjects: Int)(
 	// These members are public only because of serialization, and should not be accessed directly.
@@ -610,3 +602,16 @@ private object CollectionHash:
 		val path = uri.getRawPath.stripPrefix("/")
 		if !path.startsWith(collectionPathPrefix) then None
 		else Sha256Sum.fromString(path.stripPrefix(collectionPathPrefix)).toOption
+
+private[rdfstore] object IndexData:
+
+	final class DataStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataStart)
+	final class DataEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataEnd)
+	final class SubmStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionStart)
+	final class SubmEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionEnd)
+	final class FileNameGeo(objs: IndSeq[ObjEntry]) extends StringGeo(objs.apply(_).fName)
+
+	final case class StatKey(spec: IRI, submitter: IRI, station: Option[IRI], site: Option[IRI])
+	final case class StatEntry(key: StatKey, count: Int)
+
+	def emptyBitmap = MutableRoaringBitmap.bitmapOf()

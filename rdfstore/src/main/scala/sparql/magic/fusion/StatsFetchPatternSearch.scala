@@ -3,7 +3,7 @@ package se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion
 import scala.language.unsafeNulls
 
 import org.eclipse.rdf4j.query.algebra.{Count, Extension, Group, ValueExpr, Var}
-import se.lu.nateko.cp.meta.rdfstore.sparql.index.Filter
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.Filter
 
 import scala.jdk.CollectionConverters.*
 

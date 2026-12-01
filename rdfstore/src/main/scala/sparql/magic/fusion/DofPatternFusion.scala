@@ -6,33 +6,15 @@ import org.eclipse.rdf4j.model.vocabulary.GEO
 import org.eclipse.rdf4j.model.{IRI, Literal, Value}
 import org.eclipse.rdf4j.query.algebra.{Extension, QueryModelNode, StatementPattern, TupleExpr}
 import se.lu.nateko.cp.meta.services.CpmetaVocab
-import se.lu.nateko.cp.meta.rdfstore.sparql.index
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.StatsFetchPatternSearch.GroupPattern
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
+import DofPattern.*
 import DofPatternFusion.*
 import eu.icoscp.envri.Envri
 
-private[rdfstore] sealed trait FusionPattern
-private[rdfstore] case class DobjStatFusion(exprToFuse: Extension, node: StatsFetchNode) extends FusionPattern
-
-private[rdfstore] case class DobjListFusion(
-	fetch: DataObjectFetch,
-	exprsToFuse: Seq[TupleExpr],
-	propVars: Map[NamedVar, Property],
-	nonMagicQMNodes: Seq[QueryModelNode]
-) extends FusionPattern{
-	def essentiallyEqual(other: DobjListFusion): Boolean =
-		this.fetch == other.fetch &&
-		this.propVars == other.propVars &&
-		this.nonMagicNodeIds == other.nonMagicNodeIds
-
-	def isPureCpIndexQuery: Boolean = nonMagicQMNodes.isEmpty
-	def nonMagicNodeIds = nonMagicQMNodes.map(System.identityHashCode).toSet
-}
-
-private[rdfstore] final case class UniqueKeywordsFusion(bindingName: String, expression: TupleExpr, fusion: DobjListFusion) extends FusionPattern
 
 private[rdfstore] class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
 
@@ -142,7 +124,7 @@ private[rdfstore] class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]
 					case optp: OptUriProperty => optp
 				}.distinct.toSeq
 			val envriFilter = envri.map(e => CategFilter(EnvriProp, Seq(e)))
-			val allFilts = And(categFilts ++ filts ++ reqProps.map(index.Exists(_)) ++ envriFilter).optimize
+			val allFilts = And(categFilts ++ filts ++ reqProps.map(DataObjectFetch.Exists(_)) ++ envriFilter).optimize
 
 			val namedVarProps = varProps.collect:
 				case (nv: NamedVar, prop) => nv -> prop
@@ -283,4 +265,24 @@ private[rdfstore] object DofPatternFusion{
 			filter -> exprs
 		}
 	}
+
+	sealed trait FusionPattern
+	case class DobjStatFusion(exprToFuse: Extension, node: StatsFetchNode) extends FusionPattern
+
+	case class DobjListFusion(
+		fetch: DataObjectFetch,
+		exprsToFuse: Seq[TupleExpr],
+		propVars: Map[NamedVar, Property],
+		nonMagicQMNodes: Seq[QueryModelNode]
+	) extends FusionPattern{
+		def essentiallyEqual(other: DobjListFusion): Boolean =
+			this.fetch == other.fetch &&
+			this.propVars == other.propVars &&
+			this.nonMagicNodeIds == other.nonMagicNodeIds
+
+		def isPureCpIndexQuery: Boolean = nonMagicQMNodes.isEmpty
+		def nonMagicNodeIds = nonMagicQMNodes.map(System.identityHashCode).toSet
+	}
+
+	final case class UniqueKeywordsFusion(bindingName: String, expression: TupleExpr, fusion: DobjListFusion) extends FusionPattern
 }

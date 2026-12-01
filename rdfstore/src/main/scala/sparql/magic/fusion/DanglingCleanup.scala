@@ -5,6 +5,8 @@ import scala.language.unsafeNulls
 import org.eclipse.rdf4j.query.algebra.helpers.AbstractQueryModelVisitor
 import org.eclipse.rdf4j.query.algebra.{QueryModelNode, SingletonSet, StatementPattern}
 
+import DofPattern.*
+
 private[rdfstore] object DanglingCleanup{
 
 	def clean(query: QueryModelNode): Unit = {

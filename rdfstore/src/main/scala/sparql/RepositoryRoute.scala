@@ -23,6 +23,8 @@ import java.nio.charset.StandardCharsets.UTF_8
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success, Using}
 
+import QueryEvaluator.{GraphQueryEvaluator, TupleQueryEvaluator}
+
 /**
  * SPARQL 1.1 protocol endpoints for repository access over HTTP (as by rdf4j's SPARQLRepository).
  * Unlike the public SPARQL endpoint, there are no quotas, timeouts or caching. The response formats are fixed:

@@ -4,7 +4,7 @@ import scala.language.unsafeNulls
 
 import org.eclipse.rdf4j.model.{IRI, ValueFactory}
 import se.lu.nateko.cp.meta.core.crypto.Sha256Sum
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.ObjInfo
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.CpIndex.ObjInfo
 
 import java.time.Instant
 import scala.compiletime.uninitialized

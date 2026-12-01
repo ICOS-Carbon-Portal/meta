@@ -2,6 +2,8 @@ package se.lu.nateko.cp.meta.rdfstore.sparql.index
 
 import se.lu.nateko.cp.meta.core.algo.HierarchicalBitmap.*
 
+import DataObjectFetch.*
+
 extension (self: Filter){
 
 	def optimize: Filter = flatten.mergeIntervals.removeRedundantReqProps.flatten

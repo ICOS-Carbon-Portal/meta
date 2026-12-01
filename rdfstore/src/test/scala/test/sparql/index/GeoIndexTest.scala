@@ -9,7 +9,8 @@ import org.locationtech.jts.io.geojson.GeoJsonReader
 import org.roaringbitmap.buffer.MutableRoaringBitmap
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.core.crypto.Md5Sum
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.{DataObjCov, DenseCluster, GeoEvent, GeoIndex, GeoLookup, SparseCluster}
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.{GeoEvent, GeoIndex, GeoLookup}
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.GeoIndex.{DataObjCov, DenseCluster, SparseCluster}
 import se.lu.nateko.cp.meta.utils.JtsGeoFactory
 
 import java.io.FileReader

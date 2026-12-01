@@ -8,8 +8,10 @@ import org.eclipse.rdf4j.sail.memory.model.MemValueFactory
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.StatsFetchPatternSearch.GroupPattern
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.{DobjStatFusion, DofPatternFusion, DofPatternSearch, StatsFetchNode}
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.{DofPatternFusion, DofPatternSearch, StatsFetchNode}
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.DofPatternFusion.DobjStatFusion
 
 class StatsFetchPatternSearchTests extends AnyFunSpec{
 	private val meta = new CpmetaVocab(new MemValueFactory)

@@ -19,12 +19,15 @@ import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.core.data.EnvriResolver
 import se.lu.nateko.cp.meta.rdfstore.sparql.TupleExprCloner
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion.*
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.StatEntry
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData.StatEntry
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
 import scala.jdk.CollectionConverters.IteratorHasAsJava
 import scala.jdk.CollectionConverters.IteratorHasAsScala
+
+import CpIndex.ObjInfo
 
 
 private[rdfstore] class CpEvaluationStrategyFactory(

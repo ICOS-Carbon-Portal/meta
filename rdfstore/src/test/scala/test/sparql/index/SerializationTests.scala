@@ -15,11 +15,11 @@ import se.lu.nateko.cp.meta.core.algo.HierarchicalBitmap.MinFilter
 import se.lu.nateko.cp.meta.core.crypto.Sha256Sum
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.services.CpmetaVocab
-import se.lu.nateko.cp.meta.rdfstore.sparql.index.{
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.{
 	And,
 	CategFilter,
 	ContFilter,
-	DataObjectFetch,
 	Exists,
 	FileName,
 	SortBy,

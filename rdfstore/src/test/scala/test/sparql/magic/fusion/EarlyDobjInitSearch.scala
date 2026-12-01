@@ -3,11 +3,12 @@ package se.lu.nateko.cp.meta.rdfstore.sparql.magic.fusion
 import scala.language.unsafeNulls
 
 import org.eclipse.rdf4j.query.algebra.TupleExpr
-import se.lu.nateko.cp.meta.rdfstore.sparql.index.DobjUri
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.DobjUri
 
 import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 import PatternFinder.*
+import QueryTreeOps.earlierEvaluatedNodesInSameQuery
 
 object EarlyDobjInitSearch{
 

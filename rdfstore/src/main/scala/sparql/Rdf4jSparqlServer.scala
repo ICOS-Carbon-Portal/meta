@@ -31,6 +31,8 @@ import java.util.concurrent.{CancellationException, Executors}
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ExecutionContext, Future, Promise}
 
+import QueryEvaluator.{GraphQueryEvaluator, TupleQueryEvaluator}
+
 
 private[rdfstore] class Rdf4jSparqlServer(
 	repo: Repository, config: SparqlServerConfig)(using system: ActorSystem) extends SparqlServer:

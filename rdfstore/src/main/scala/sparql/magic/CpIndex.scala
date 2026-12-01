@@ -15,8 +15,9 @@ import se.lu.nateko.cp.meta.instanceserver.RdfUpdate
 import se.lu.nateko.cp.meta.instanceserver.StatementSource
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
 import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.StatEntry
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData.StatEntry
 import se.lu.nateko.cp.meta.utils.*
 import se.lu.nateko.cp.meta.rdfstore.utils.ReadWriteLocking
 import se.lu.nateko.cp.meta.utils.rdf4j.*
@@ -29,26 +30,6 @@ import scala.concurrent.Future
 import scala.jdk.CollectionConverters.IteratorHasAsScala
 
 import CpIndex.*
-
-private[rdfstore] trait ObjSpecific{
-	def hash: Sha256Sum
-	def uri(factory: ValueFactory): IRI
-}
-
-private[rdfstore] trait ObjInfo extends ObjSpecific{
-	def spec: IRI
-	def submitter: IRI
-	def station: IRI
-	def site: IRI
-	def fileName: Option[String]
-	def sizeInBytes: Option[Long]
-	def samplingHeightMeters: Option[Float]
-	def dataStartTime: Option[Instant]
-	def dataEndTime: Option[Instant]
-	def submissionStartTime: Option[Instant]
-	def submissionEndTime: Option[Instant]
-	def idx: Int
-}
 
 private[rdfstore] class CpIndex(sail: Sail, geo: Future[GeoIndex], data: IndexData)(using EnvriConfigs) extends ReadWriteLocking:
 	private val log = LoggerFactory.getLogger(getClass())
@@ -161,3 +142,22 @@ end CpIndex
 private[rdfstore] object CpIndex:
 	val UpdateQueueSize = 1 << 13
 
+	trait ObjSpecific{
+		def hash: Sha256Sum
+		def uri(factory: ValueFactory): IRI
+	}
+
+	trait ObjInfo extends ObjSpecific{
+		def spec: IRI
+		def submitter: IRI
+		def station: IRI
+		def site: IRI
+		def fileName: Option[String]
+		def sizeInBytes: Option[Long]
+		def samplingHeightMeters: Option[Float]
+		def dataStartTime: Option[Instant]
+		def dataEndTime: Option[Instant]
+		def submissionStartTime: Option[Instant]
+		def submissionEndTime: Option[Instant]
+		def idx: Int
+	}

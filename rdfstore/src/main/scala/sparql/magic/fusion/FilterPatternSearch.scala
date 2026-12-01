@@ -8,11 +8,14 @@ import org.eclipse.rdf4j.query.algebra.{And, Compare, Exists, Not, Or, Regex as 
 import org.locationtech.jts.io.WKTReader
 import se.lu.nateko.cp.meta.core.algo.HierarchicalBitmap.*
 import se.lu.nateko.cp.meta.services.CpmetaVocab
-import se.lu.nateko.cp.meta.rdfstore.sparql.index
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
 import se.lu.nateko.cp.meta.utils.asOptInstanceOf
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
+import DofPattern.*
+import DofPatternFusion.DobjListFusion
+import QueryTreeOps.splitTriple
 import scala.util.Try
 import scala.util.matching.Regex
 import eu.icoscp.envri.Envri
@@ -20,18 +23,18 @@ import eu.icoscp.envri.Envri
 private[rdfstore] class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envri: Option[Envri]){
 	import FilterPatternSearch.*
 
-	def parseFilterExpr(expr: ValueExpr): Option[index.Filter] = expr match {
+	def parseFilterExpr(expr: ValueExpr): Option[DataObjectFetch.Filter] = expr match {
 		case and: And => for(
 			left <- parseFilterExpr(and.getLeftArg);
 			right <- parseFilterExpr(and.getRightArg)
-		) yield index.And(Seq(left, right))
+		) yield DataObjectFetch.And(Seq(left, right))
 
 		case or: Or => for(
 			left <- parseFilterExpr(or.getLeftArg);
 			right <- parseFilterExpr(or.getRightArg)
-		) yield index.Or(Seq(left, right))
+		) yield DataObjectFetch.Or(Seq(left, right))
 
-		case not: Not => parseFilterExpr(not.getArg).map(index.Not(_))
+		case not: Not => parseFilterExpr(not.getArg).map(DataObjectFetch.Not(_))
 
 		case cmp: Compare =>
 			(cmp.getLeftArg, cmp.getRightArg) match{
@@ -46,9 +49,9 @@ private[rdfstore] class FilterPatternSearch(varProps: Map[QVar, Property], meta:
 				val (s, p, o) = splitTriple(sp)
 
 				if(meta.isNextVersionOf == p.getValue && s.isAnonymous && !s.hasValue && isDobj(o))
-					Some(index.Exists(DeprecationFlag))
+					Some(DataObjectFetch.Exists(DeprecationFlag))
 				else if(!o.hasValue && isDobj(s))
-					getExistsPropLookup(meta).get(p.getValue).map(index.Exists(_))
+					getExistsPropLookup(meta).get(p.getValue).map(DataObjectFetch.Exists(_))
 				else None
 
 			case expr =>
@@ -79,7 +82,7 @@ private[rdfstore] class FilterPatternSearch(varProps: Map[QVar, Property], meta:
 
 	private def isDobj(v: Var): Boolean = varProps.get(QVar(v)) == Some(DobjUri)
 
-	private def getFilter(left: Var, right: ValueConstant, op: Compare.CompareOp): Option[index.Filter] = {
+	private def getFilter(left: Var, right: ValueConstant, op: Compare.CompareOp): Option[DataObjectFetch.Filter] = {
 		import Compare.CompareOp.*
 
 		def makeContFilter(prop: ContProp)(limit: prop.ValueType): Option[ContFilter[prop.ValueType]] = {
@@ -125,7 +128,7 @@ private[rdfstore] object FilterPatternSearch{
 		case NE => NE
 	}
 
-	def parsePropValueFilter(prop: Property, v: Value): Option[index.Filter] = prop match{
+	def parsePropValueFilter(prop: Property, v: Value): Option[DataObjectFetch.Filter] = prop match{
 		case uriProp: UriProperty =>
 			v.asOptInstanceOf[IRI].map(iri => CategFilter(uriProp, Seq(iri)))
 

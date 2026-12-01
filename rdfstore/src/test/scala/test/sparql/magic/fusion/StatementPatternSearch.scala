@@ -5,6 +5,8 @@ import scala.language.unsafeNulls
 import org.eclipse.rdf4j.model.IRI
 import org.eclipse.rdf4j.query.algebra.*
 
+import QueryTreeOps.{areWithinCommonJoin, splitTriple}
+
 object StatementPatternSearch{
 	import PatternFinder.*
 

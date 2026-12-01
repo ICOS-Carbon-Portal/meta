@@ -5,7 +5,9 @@ import scala.language.unsafeNulls
 import org.eclipse.rdf4j.model.IRI
 import org.roaringbitmap.buffer.{BufferFastAggregation, ImmutableRoaringBitmap, MutableRoaringBitmap}
 import se.lu.nateko.cp.meta.rdfstore.sparql.index.*
-import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.{IndexData, emptyBitmap}
+import se.lu.nateko.cp.meta.rdfstore.sparql.index.DataObjectFetch.*
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData
+import se.lu.nateko.cp.meta.rdfstore.sparql.magic.index.IndexData.emptyBitmap
 import se.lu.nateko.cp.meta.services.CpVocab
 
 import scala.concurrent.Future

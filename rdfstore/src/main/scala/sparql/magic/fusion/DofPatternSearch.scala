@@ -10,6 +10,7 @@ import se.lu.nateko.cp.meta.utils.rdf4j.*
 
 import scala.jdk.CollectionConverters.IterableHasAsScala
 
+import DofPattern.*
 import DofPatternSearch.*
 import StatsFetchPatternSearch.*
 
@@ -157,29 +158,6 @@ private[rdfstore] class DofPatternSearch(meta: CpmetaVocab){
 	}
 }
 
-private[rdfstore] final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
-private[rdfstore] object DistinctKeywordsExtension {
-	def unapply(expr: TupleExpr): Option[DistinctKeywordsExtension] = {
-		expr match {
-			case ext: Extension => findDistinctKeywordsBinding(ext).map(bindingName =>
-					DistinctKeywordsExtension(bindingName, ext)
-				)
-			case _ => None
-		}
-	}
-
-	private def findDistinctKeywordsBinding(ext: Extension): Option[String] = {
-		ext.getElements().asScala.headOption.flatMap(elem =>
-			elem.getExpr() match {
-				case f: FunctionCall if f.getURI() == "http://meta.icos-cp.eu/ontologies/cpmeta/distinct_keywords" => {
-					Some(elem.getName())
-				}
-				case _ =>
-					None
-			}
-		)
-	}
-}
 
 private[rdfstore] object DofPatternSearch{
 
@@ -193,6 +171,30 @@ private[rdfstore] object DofPatternSearch{
 
 		case other => other
 
+	}
+
+	final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
+	object DistinctKeywordsExtension {
+		def unapply(expr: TupleExpr): Option[DistinctKeywordsExtension] = {
+			expr match {
+				case ext: Extension => findDistinctKeywordsBinding(ext).map(bindingName =>
+						DistinctKeywordsExtension(bindingName, ext)
+					)
+				case _ => None
+			}
+		}
+
+		private def findDistinctKeywordsBinding(ext: Extension): Option[String] = {
+			ext.getElements().asScala.headOption.flatMap(elem =>
+				elem.getExpr() match {
+					case f: FunctionCall if f.getURI() == "http://meta.icos-cp.eu/ontologies/cpmeta/distinct_keywords" => {
+						Some(elem.getName())
+					}
+					case _ =>
+						None
+				}
+			)
+		}
 	}
 
 }

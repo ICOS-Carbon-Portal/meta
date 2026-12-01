@@ -2,43 +2,35 @@ package se.lu.nateko.cp.meta
 
 import scala.language.unsafeNulls
 
-import akka.Done
 import akka.actor.ActorSystem
 import akka.event.Logging
 import akka.stream.Materializer
 import eu.icoscp.envri.Envri
 import org.eclipse.rdf4j.model.{IRI, ValueFactory}
 import org.eclipse.rdf4j.repository.Repository
-import org.eclipse.rdf4j.repository.sail.SailRepository
 import org.semanticweb.owlapi.apibinding.OWLManager
 import se.lu.nateko.cp.doi.Doi
-import se.lu.nateko.cp.meta.api.{PidFactory, RdfLenses, SparqlServer, StatisticsClient}
+import se.lu.nateko.cp.meta.api.{PidFactory, RdfLenses, RdfLensesConfig, StatisticsClient}
 import se.lu.nateko.cp.meta.core.data.{EnvriConfigs, flattenToSeq}
-import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Extractor, Ingester, Ingestion, StatementProvider}
+import se.lu.nateko.cp.meta.ingestion.{BnodeStabilizers, Extractor, Ingester, Ingestion, IngestionProviders, StatementProvider}
 import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, StatementSource, LoggingInstanceServer, Rdf4jInstanceServer, WriteNotifyingInstanceServer}
 import se.lu.nateko.cp.meta.onto.{InstOnto, Onto}
 import se.lu.nateko.cp.meta.persistence.RdfUpdateLogIngester
 import se.lu.nateko.cp.meta.persistence.postgres.PostgresRdfLog
-import se.lu.nateko.cp.meta.rdfstore.CitationProviderConfig
 import se.lu.nateko.cp.meta.services.citation.CitationClient.{CitationCache, DoiCache}
-import se.lu.nateko.cp.meta.services.citation.{CitationClientImpl, CitationProvider}
+import se.lu.nateko.cp.meta.services.citation.{CitationClient, CitationClientImpl, CitationMaker}
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
 import se.lu.nateko.cp.meta.services.labeling.StationLabelingService
 import se.lu.nateko.cp.meta.services.linkeddata.{Rdf4jUriSerializer, UriSerializer}
-import se.lu.nateko.cp.meta.services.sparql.Rdf4jSparqlServer
-import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData
-import se.lu.nateko.cp.meta.services.sparql.magic.{CpNotifyingSail, GeoIndexProvider, IndexHandler, StorageSail}
 import se.lu.nateko.cp.meta.services.upload.etc.EtcUploadTransformer
 import se.lu.nateko.cp.meta.services.upload.{DataObjectInstanceServers, StaticObjectReader, UploadService}
-import se.lu.nateko.cp.meta.services.{FileStorageService, Rdf4jSparqlRunner, ServiceException}
-import se.lu.nateko.cp.meta.utils.async.ok
+import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab, FileStorageService, Rdf4jSparqlRunner, RdfStoreClient, ServiceException}
 import se.lu.nateko.cp.meta.utils.akkahttp.AkkaHttpClient
 import se.lu.nateko.cp.meta.utils.rdf4j.toRdf
 
-import java.net.URI
 import java.util.concurrent.Executors
 import scala.concurrent.{ExecutionContext, Future}
-import scala.util.{Failure, Success}
+import scala.util.{Failure, Success, Using}
 
 
 class MetaDb (
@@ -47,41 +39,28 @@ class MetaDb (
 	val uploadService: UploadService,
 	val labelingService: Option[StationLabelingService],
 	val fileService: FileStorageService,
-	val sparql: SparqlServer,
-	val magicRepo: SailRepository,
-	val citer: CitationProvider,
+	val rdfStore: RdfStoreClient,
+	val doiCiter: CitationClient,
+	val externalObjs: ExternalObjFetcher,
 	val config: CpmetaConfig
 )(using Materializer, EnvriConfigs)(using system: ActorSystem) extends AutoCloseable:
 
-	export uploadService.servers.{vocab, metaVocab, lenses}
-	private val log = Logging.getLogger(system, this)
-	def metaReader: StaticObjectReader = citer.metaReader
-	def vanillaRepo: Repository = citer.repo
-	def vanillaGlob: InstanceServer = citer.server
+	export uploadService.servers.{vocab, metaVocab, lenses, metaReader}
+	/** Statements stored in the RDF store and derived by it; instance servers write here */
+	def magicRepo: Repository = rdfStore.magicRepo
+	/** Statements stored in the RDF store */
+	def vanillaRepo: Repository = rdfStore.vanillaRepo
+	def vanillaGlob: InstanceServer = uploadService.servers.vanillaGlobal
 
 	val uriSerializer: UriSerializer =
 		val stats = new StatisticsClient(config.statsClient, config.core.envriConfigs, new AkkaHttpClient)
-		new Rdf4jUriSerializer(vanillaRepo, vocab, metaVocab, lenses, citer.doiCiter, citer.externalObjs, config, stats)
+		new Rdf4jUriSerializer(vanillaRepo, vocab, metaVocab, lenses, doiCiter, externalObjs, config, stats)
 
-	def makeReadonlyDumpIndexAndCaches(msg: String): Future[String] =
-		magicRepo.getSail match
-			case cp: CpNotifyingSail =>
-				val exe = summon[ActorSystem].dispatcher
-				cp.makeReadonlyDumpIndexAndCaches(msg)(using exe)
-			case _ => Future.successful("Not a Carbon Portal's \"magic\" repository, cannot switch to read-only mode")
-
-	def initSparqlMagicIndex(idxData: Option[IndexData]): Future[Done] =
-		magicRepo.getSail match
-			case cp: CpNotifyingSail => cp.initSparqlMagicIndex(idxData)
-			case _ =>
-				log.info("Magic SPARQL index is disabled, skipping its initialization")
-				ok
-
+	def makeReadonlyDumpIndexAndCaches(msg: String): Future[String] = rdfStore.switchToReadonlyMode(msg)
 
 	override def close(): Unit =
-		sparql.shutdown()
 		for((_, server) <- instanceServers) server.shutDown()
-		magicRepo.shutDown()
+		rdfStore.shutDown()
 
 end MetaDb
 
@@ -106,7 +85,7 @@ object MetaDb:
 		new java.net.URI(conf.uriPrefix.toString + servDef.label + "/")
 
 	def getLenses(servConf: InstanceServersConfig, uplConf: UploadServiceConfig): RdfLenses =
-		CitationProviderConfig.getLenses(servConf, uplConf)
+		RdfLensesConfig.getLenses(servConf, uplConf)
 end MetaDb
 
 class MetaDbFactory(using system: ActorSystem, mat: Materializer):
@@ -115,45 +94,33 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 	private val log = Logging.getLogger(system, this)
 	private given ExecutionContext = system.dispatcher
 
-	def apply(citCache: CitationCache, metaCache: DoiCache, config0: CpmetaConfig): Future[MetaDb] =
+	/** Meta on top of the RDF store served at `rdfStore`; a store with no statements yet is freshly initialized */
+	def apply(citCache: CitationCache, metaCache: DoiCache, config0: CpmetaConfig, rdfStore: RdfStoreClient): Future[MetaDb] =
 
 		validateConfig(config0)
 
-		val (isFreshInit, baseSail) = StorageSail.apply(config0.rdfStorage)
-		val upload = config0.dataUploadService
-		val citClient = CitationClientImpl(config0.citations, citCache, metaCache)
-		val citer = new CitationProvider(
-			new SailRepository(baseSail),
-			citClient,
-			config0.core,
-			getLenses(config0.instanceServers, upload),
-			new PidFactory(upload.handle.baseUrl, upload.handle.prefix),
-			new ExternalObjFetcher(ExternalProviders(upload.externalProviders))
-		)
-		val knownDois =
-			citer.server.access:
-				StatementSource.getStatements(null, citer.metaVocab.hasDoi, null)
-					.map(_.getObject.stringValue)
-					.toList.distinct.flatMap:
-						Doi.parse(_).toOption
-
-		citClient.warmUp(knownDois)
-		val noMagic = isFreshInit || config0.rdfStorage.disableCpIndex
-
-		val idxFactories = if noMagic then None else
-			val indexHandler = IndexHandler(system.scheduler)
-			val geoProvider = new GeoIndexProvider(using ExecutionContext.global)
-			Some(indexHandler -> geoProvider)
-
+		val isFreshInit = config0.rdfStorage.recreateAtStartup || isEmpty(rdfStore.vanillaRepo)
 		val config: CpmetaConfig = if isFreshInit
 			then config0.copy(rdfStorage = config0.rdfStorage.copy(recreateAtStartup = true))
 			else config0
 
 		given EnvriConfigs = config.core.envriConfigs
 
-		val sail = CpNotifyingSail(baseSail, idxFactories, citer)
-		val repo = new SailRepository(sail)
-		repo.init()
+		val upload = config.dataUploadService
+		val repo = rdfStore.magicRepo
+		val vanillaGlob = new Rdf4jInstanceServer(rdfStore.vanillaRepo)
+		val factory = vanillaGlob.factory
+		val vocab = new CpVocab(factory)
+		val metaVocab = new CpmetaVocab(factory)
+		val lenses = getLenses(config.instanceServers, upload)
+		val externalObjs = new ExternalObjFetcher(ExternalProviders(upload.externalProviders))
+		val citClient = CitationClientImpl(config.citations, citCache, metaCache)
+		val citer = new CitationMaker(citClient, vocab, metaVocab, config.core, externalObjs)
+		val metaReader = StaticObjectReader(vocab, metaVocab, lenses, new PidFactory(upload.handle.baseUrl, upload.handle.prefix), citer)
+		val knownDois = vanillaGlob.access:
+			StatementSource.getStatements(null, metaVocab.hasDoi, null)
+				.map(_.getObject.stringValue).toList.distinct.flatMap(Doi.parse(_).toOption)
+		citClient.warmUp(knownDois)
 
 		val ontosFut = Future{makeOntos(config.onto.ontologies)}.andThen:
 			case _ => log.info("ontology servers created")
@@ -175,13 +142,12 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 			*/
 			given ExecutionContext = singleThreadExe.getOrElse(ExecutionContext.global)
 
-			makeInstanceServers(repo, Ingestion.allProviders, config).andThen:
+			makeInstanceServers(repo, IngestionProviders.allProviders, config).andThen:
 				case _ =>
 					log.info("instance servers created")
 					singleThreadExe.foreach(_.shutdown())
 
-
-		for instanceServers <- serversFut; ontos <- ontosFut yield
+		val dbFut = for instanceServers <- serversFut; ontos <- ontosFut yield
 			log.info("both instance servers and onto servers created")
 			val instOntos = config.onto.instOntoServers.map{
 				case (servId, servConf) =>
@@ -190,33 +156,40 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 					(servId, new InstOnto(instServer, onto))
 			}
 
-			val uploadService = makeUploadService(citer, instanceServers, config)
+			val uploadService = makeUploadService(rdfStore.vanillaRepo, vocab, metaVocab, metaReader, lenses, instanceServers, config)
 
 			val fileService = new FileStorageService(new java.io.File(config.fileStoragePath))
 
 			val labelingService = config.stationLabelingService.map{ conf =>
 				val onto = ontos(conf.ontoId)
-				val metaVocab = citer.metaVocab
 				new StationLabelingService(instanceServers, onto, fileService, metaVocab, conf)
 			}
 
-			val sparqlServer = new Rdf4jSparqlServer(repo, config.sparql)
+			new MetaDb(
+				instanceServers, instOntos, uploadService, labelingService, fileService, rdfStore, citClient, externalObjs, config
+			)
+		end dbFut
 
-			val db = new MetaDb(instanceServers, instOntos, uploadService, labelingService, fileService, sparqlServer, repo, citer, config)
-			if isFreshInit then sail.makeReadonly("This was a fresh RDF store initialization, running in " +
-				"readonly mode; restart the server for proper operation")
-			db
-		end for
+		if !isFreshInit then dbFut else dbFut.flatMap: db =>
+			db.makeReadonlyDumpIndexAndCaches("This was a fresh RDF store initialization, running in " +
+				"readonly mode; restart the server for proper operation").map(_ => db)
 	end apply
 
+	private def isEmpty(repo: Repository): Boolean = Using.resource(repo.getConnection): conn =>
+		Using.resource(conn.prepareTupleQuery("SELECT * WHERE {?s ?p ?o} LIMIT 1").evaluate())(!_.hasNext)
+
 	private def makeUploadService(
-		citationProvider: CitationProvider,
+		vanillaRepo: Repository,
+		vocab: CpVocab,
+		metaVocab: CpmetaVocab,
+		metaReader: StaticObjectReader,
+		lenses: RdfLenses,
 		instanceServers: Map[String, InstanceServer],
 		config: CpmetaConfig
 	): UploadService = {
+		val vanillaGlob = new Rdf4jInstanceServer(vanillaRepo)
 		val metaServers = config.dataUploadService.metaServers.view.mapValues(instanceServers.apply).toMap
 		val collectionServers = config.dataUploadService.collectionServers.view.mapValues(instanceServers.apply).toMap
-		val vanillaGlob: InstanceServer = citationProvider.server
 		given factory: ValueFactory = vanillaGlob.factory
 		given EnvriConfigs = config.core.envriConfigs
 
@@ -230,12 +203,11 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 			envri -> instanceServers(servId)
 		}
 
+		val dataObjServers = new DataObjectInstanceServers(
+			vanillaGlob, vocab, metaVocab, metaReader, lenses, metaServers, collectionServers, docInstServs, perFormatServers
+		)
 		val uploadConf = config.dataUploadService
-
-		val vanillaRepo = citationProvider.repo
 		val sparqlRunner = new Rdf4jSparqlRunner(vanillaRepo)
-
-		val dataObjServers = new DataObjectInstanceServers(vanillaGlob, citationProvider, metaServers, collectionServers, docInstServs, perFormatServers)
 		val etcHelper = new EtcUploadTransformer(sparqlRunner, uploadConf.etc, dataObjServers.vocab)
 
 		new UploadService(dataObjServers, etcHelper, uploadConf)

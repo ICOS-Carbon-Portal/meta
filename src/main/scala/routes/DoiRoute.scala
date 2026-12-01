@@ -11,6 +11,7 @@ import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.services.citation.CitationClient
 import se.lu.nateko.cp.meta.services.upload.*
 
+import scala.concurrent.Future
 import java.net.URI
 import scala.language.implicitConversions
 
@@ -19,7 +20,8 @@ object DoiRoute extends CpmetaJsonProtocol{
 		service: DoiService,
 		authRouting: AuthenticationRouting,
 		doiCitClient: CitationClient,
-		coreConf: MetaCoreConfig
+		coreConf: MetaCoreConfig,
+		dropStoreDoiCache: String => Future[Unit]
 	)(using logBus : LoggingBus): Route = {
 
 		val log = Logging.getLogger(logBus, this)
@@ -50,7 +52,8 @@ object DoiRoute extends CpmetaJsonProtocol{
 			post{
 				path(Remaining){maybeDoi =>
 					doiCitClient.dropCache(Doi.parse(maybeDoi).get)
-					complete(StatusCodes.OK)
+					onSuccess(dropStoreDoiCache(maybeDoi)):
+						complete(StatusCodes.OK)
 				}
 			} ~
 			requirePost

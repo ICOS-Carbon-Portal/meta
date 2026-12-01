@@ -1,8 +1,18 @@
 package se.lu.nateko.cp.meta.instanceserver
 
-import org.eclipse.rdf4j.model.Statement
+import scala.language.unsafeNulls
+
+import org.eclipse.rdf4j.model.{Statement, ValueFactory}
 
 case class RdfUpdate(statement: Statement, isAssertion: Boolean)
+
+object RdfUpdate:
+	/** The updates that turn the old statements into the new ones, ignoring the contexts of the old statements */
+	def diff(dirtyOlds: Seq[Statement], news: Seq[Statement], factory: ValueFactory): Seq[RdfUpdate] =
+		val olds = dirtyOlds.map(s => factory.createStatement(s.getSubject, s.getPredicate, s.getObject))
+
+		olds.diff(news).map(RdfUpdate(_, false)) ++
+		news.diff(olds).map(RdfUpdate(_, true))
 
 object RdfAssertion {
 	def unapply(update: RdfUpdate): Option[Statement] = {

@@ -3,18 +3,21 @@ package se.lu.nateko.cp.meta
 import akka.actor.ActorSystem
 import akka.event.Logging
 import akka.http.scaladsl.Http
+import akka.http.scaladsl.model.Uri
+import akka.http.scaladsl.server.Route
 import akka.stream.Materializer
 import io.sentry.Sentry
 import se.lu.nateko.cp.cpauth.core.ConfigLoader.appConfig
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.metaflow.MetaFlow
+import se.lu.nateko.cp.meta.rdfstore.RdfStore
 import se.lu.nateko.cp.meta.routes.MainRoute
+import se.lu.nateko.cp.meta.services.RdfStoreClient
 import se.lu.nateko.cp.meta.services.citation.CitationClient.{readCitCache, readDoiCache}
-import se.lu.nateko.cp.meta.services.sparql.magic.IndexHandler
-import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData
 
+import java.security.SecureRandom
 import scala.concurrent.duration.DurationInt
-import scala.concurrent.{Await, ExecutionContext, Future}
+import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 
 object Main extends App with CpmetaJsonProtocol{
 
@@ -27,41 +30,30 @@ object Main extends App with CpmetaJsonProtocol{
 	given EnvriConfigs = config.core.envriConfigs
 	val metaFactory = new MetaDbFactory
 
-	val optIndexDataFut: Future[Option[IndexData]] =
-		import config.{rdfStorage => conf}
-		val recreateIndex: Boolean = conf.recreateAtStartup || conf.recreateCpIndexAtStartup
-		if(recreateIndex) IndexHandler.dropStorage()
-		if(recreateIndex || conf.disableCpIndex) Future.successful(None)
-		else {
-			log.info("Trying to restore SPARQL magic index...")
-			val indexDataFut = IndexHandler.restore()
-			indexDataFut.foreach{idx =>
-				log.info(s"SPARQL magic index restored successfully (${idx.objs.length} objects)")
-				IndexHandler.dropStorage()
-			}
-			indexDataFut.map(Option(_)).recover{
-				case err =>
-					log.warning(s"Failed to restore SPARQL index (${err.getMessage})")
-					None
-			}
-		}
+	// the RDF store is served by meta's own HTTP server, which meta itself uses as the store's endpoint
+	private val metaRoute = Promise[Route]()
+
+	// authenticates meta's requests to the private routes of the RDF store
+	private val rdfStoreSecret: String =
+		val bytes = new Array[Byte](64)
+		SecureRandom().nextBytes(bytes)
+		bytes.map(b => f"$b%02x").mkString
 
 	val startup = for(
+		store <- RdfStore.start(config, rdfStoreSecret);
+		binding <- Http().newServerAt(config.httpBindInterface, config.port).bind(MainRoute.withRdfStore(store, metaRoute.future));
 		(citCache, doiCache) <- readCitCache().zip(readDoiCache());
-		db <- metaFactory(citCache, doiCache, config);
+		db <- metaFactory(citCache, doiCache, config, RdfStoreClient(localEndpoint(binding), rdfStoreSecret));
 		metaflow <- Future.fromTry(MetaFlow.initiate(db, config));
-		idxOpt <- optIndexDataFut;
-		_ = db.initSparqlMagicIndex(idxOpt);
-		route = MainRoute(db, metaflow, config);
-		//_ = log.info("SPARQL magic index initialized, starting the HTTP server...");
-		binding <- Http().newServerAt(config.httpBindInterface, config.port).bind(route)
+		_ = metaRoute.success(MainRoute(db, metaflow, config))
 	) yield {
 		sys.addShutdownHook {
 			metaflow.cancel()
 			try {
 				Await.result(binding.unbind(), 10.seconds)
 			} finally {
-				db.close()
+				try db.close()
+				finally store.stop()
 				Sentry.close()
 				println("Metadata db has been shut down")
 			}
@@ -77,6 +69,12 @@ object Main extends App with CpmetaJsonProtocol{
 		log.error(err, "Could not start meta service")
 		system.terminate()
 	}
+
+	private def localEndpoint(binding: Http.ServerBinding): Uri =
+		val host = config.httpBindInterface match
+			case "0.0.0.0" => "127.0.0.1"
+			case iface => iface
+		Uri.from(scheme = "http", host = host, port = binding.localAddress.getPort)
 }
 
 private def initSentry(config: CpmetaConfig): Unit =

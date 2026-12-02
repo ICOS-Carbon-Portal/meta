@@ -19,33 +19,39 @@ import scala.util.{Failure, Try}
 import StatementSource.{getPropValueHolders, getStatements, getTypes}
 
 
+private val asciiReplacements: Map[Char, String] = Map(
+	'œ' -> "oe", 'Œ' -> "Oe",
+	'æ' -> "ae", 'Æ' -> "Ae",
+	'ø' -> "o", 'Ø' -> "O",
+	'đ' -> "d", 'Đ' -> "D",
+	'ł' -> "l", 'Ł' -> "L",
+	'ħ' -> "h", 'Ħ' -> "H",
+	'ŧ' -> "t", 'Ŧ' -> "T",
+	'ƀ' -> "b", 'Ƀ' -> "B",
+	'ƃ' -> "b", 'Ƃ' -> "B",
+	'ƌ' -> "d", 'Ƌ' -> "D",
+	'ð' -> "d", 'Ð' -> "D",
+	'ƚ' -> "l", 'Ƚ' -> "L",
+	'ƶ' -> "z", 'Ƶ' -> "Z",
+	'ǥ' -> "g", 'Ǥ' -> "G",
+	'ɉ' -> "j", 'Ɉ' -> "J",
+	'ɍ' -> "r", 'Ɍ' -> "R",
+	'ɏ' -> "y", 'Ɏ' -> "Y",
+	'ɨ' -> "i", 'Ɨ' -> "I",
+	'ʉ' -> "u", 'Ʉ' -> "U",
+	'ᵽ' -> "p", 'Ᵽ' -> "P",
+	'ⱡ' -> "l", 'Ⱡ' -> "L",
+	'þ' -> "th", 'Þ'-> "Th", 
+	'ß' -> "ss"
+)
 /**
  * Normalizes a string to 7-bit ASCII.
  * For example "å_ö_é_ñ_æ_ø" -> "a_o_e_n_ae_o"
  */
 def toAsciiEquivalent(str: String): String = 
 	Normalizer.normalize(str, Normalizer.Form.NFKD)
-	.replace("œ", "oe").replace("Œ", "OE")
-	.replace("æ", "ae").replace("Æ", "AE")
-	.replace("ø", "o").replace("Ø", "O")
-	.replace("đ", "d").replace("Đ", "D")
-	.replace("ł", "l").replace("Ł", "L")
-	.replace("ħ", "h").replace("Ħ", "H")
-	.replace("ŧ", "t").replace("Ŧ", "T")
-	.replace("ƀ", "b").replace("Ƀ", "B")
-	.replace("ƃ", "b").replace("Ƃ", "B")
-	.replace("ƌ", "d").replace("Ƌ", "D")
-	.replace("ƚ", "l").replace("Ƚ", "L")
-	.replace("ƶ", "z").replace("Ƶ", "Z")
-	.replace("ǥ", "g").replace("Ǥ", "G")
-	.replace("ɉ", "j").replace("Ɉ", "J")
-	.replace("ɍ", "r").replace("Ɍ", "R")
-	.replace("ɏ", "y").replace("Ɏ", "Y")
-	.replace("ɨ", "i").replace("Ɨ", "I")
-	.replace("ʉ", "u").replace("Ʉ", "U")
-	.replace("ᵽ", "p").replace("Ᵽ", "P")
-	.replace("ⱡ", "l").replace("Ⱡ", "L")
-	.replaceAll("[^\\p{ASCII}]", "") // remove all remaining non ascii characters
+		.flatMap(c => asciiReplacements.getOrElse(c, c.toString))
+		.replaceAll("[^\\p{ASCII}]", "") // remove all accents (output from NFKD normalization) and remaining non ascii characters
 
 class InstOnto (instServer: InstanceServer, val onto: Onto):
 
@@ -155,9 +161,9 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 		rangeClassUris.flatMap(getIndividuals)
 	}
 
-	def getIndividual(uriStr: String): IndividualDto = instServer.access:
+	def getIndividual(uri: URI): IndividualDto = instServer.access:
 		val labeler = onto.getUniversalLabeler
-		val iri = factory.createIRI(toAsciiEquivalent(uriStr.replace(" ", "_")))
+		val iri = uri.toRdf
 
 		val classInfo: ClassDto = {
 			val theType = InstOnto.getSingleType(iri)
@@ -209,7 +215,7 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 	}
 
 	def deleteIndividual(uriStr: String): Try[Unit] = Try:
-		val uri = factory.createIRI(toAsciiEquivalent(uriStr.replace(" ", "_")))
+		val uri = factory.createIRI(uriStr)
 		val toRemove = instServer.access:
 			getStatements(uri) ++ getStatements(null, null, uri)
 		instServer.removeAll(toRemove)

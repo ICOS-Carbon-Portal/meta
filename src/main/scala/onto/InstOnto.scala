@@ -202,18 +202,20 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 		)
 	end getIndividual
 
-	def hasIndividual(uriStr: String): Boolean = instServer.access: conn ?=>
-		conn.hasStatement(factory.createIRI(toAsciiEquivalent(uriStr.replace(" ", "_"))), RDF.TYPE, null)
+	private def normalizeUri(uriStr: String): String = toAsciiEquivalent(uriStr.replace(" ", "_"))
 
-	def createIndividual(uriStr: String, typeUriStr: String): Try[Unit] = {
-		if(hasIndividual(uriStr)) Failure(new Exception("Individual already exists!") with NoStackTrace)
-		if (toAsciiEquivalent(uriStr.replace(" ", "_")).length() < uriStr.length()) Failure(new Exception("Some unrecognized characters are dropped after normalization") with NoStackTrace)
+	def hasIndividual(uriStr: String): Boolean = instServer.access: conn ?=>
+		conn.hasStatement(factory.createIRI(normalizeUri(uriStr)), RDF.TYPE, null)
+
+	def createIndividual(uriStr: String, typeUriStr: String): Try[String] =
+		val normalized = normalizeUri(uriStr)
+		if hasIndividual(uriStr) then
+			Failure(new Exception("Individual already exists!") with NoStackTrace)
+		else if normalized.length < uriStr.length then
+			Failure(new Exception("Some unrecognized characters are dropped after normalization") with NoStackTrace)
 		else Try{
-			val uri = factory.createIRI(toAsciiEquivalent(uriStr.replace(" ", "_")))
-			val typeUri = factory.createIRI(typeUriStr)
-			instServer.addInstance(uri, typeUri)
-		}.flatten
-	}
+			instServer.addInstance(factory.createIRI(normalized), factory.createIRI(typeUriStr))
+		}.flatten.map(_ => normalized)
 
 	def deleteIndividual(uriStr: String): Try[Unit] = Try:
 		val uri = factory.createIRI(uriStr)

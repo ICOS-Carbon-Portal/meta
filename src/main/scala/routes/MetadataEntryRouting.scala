@@ -83,8 +83,8 @@ class MetadataEntryRouting(authRouting: AuthenticationRouting)(using envriConfig
 				} ~
 				pathSuffix("createIndividual"){
 					parameters("uri", "typeUri"){ (uriStr, typeUriStr) =>
-						instOnto.createIndividual(uriStr, typeUriStr).get
-						complete(StatusCodes.OK)
+						val createdUri = instOnto.createIndividual(uriStr, typeUriStr).get
+						complete(createdUri)
 					} ~
 					complete((StatusCodes.BadRequest, "Please provide 'uri' and 'typeUri' URL parameters"))
 				} ~

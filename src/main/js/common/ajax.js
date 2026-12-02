@@ -35,7 +35,7 @@ function postJson(url, payload){
 		req.setRequestHeader('Content-Type', 'application/json;charset=UTF-8');
 		req.onreadystatechange = function(){
 			if (req.readyState === 4){
-				if(req.status === 200) resolve();
+				if(req.status === 200) resolve(req.responseText);
 				else reject(makeErrorReport(req));
 			}
 		};

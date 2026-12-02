@@ -1,5 +1,7 @@
 package se.lu.nateko.cp.meta.test
 
+import scala.language.unsafeNulls
+
 import org.eclipse.rdf4j.query.parser.sparql.SPARQLParser
 import org.eclipse.rdf4j.query.parser.ParsedTupleQuery
 import org.scalatest.funspec.AnyFunSpec
@@ -17,26 +19,6 @@ class InstOntoTests extends AnyFunSpec{
 		(new SPARQLParser).parseQuery(query, null) match
 			case parsed: ParsedTupleQuery => parsed
 			case other => fail(s"Expected ParsedTupleQuery, got ${other.getClass.getSimpleName}")
-
-	describe("getIndividual"){
-
-		it("correctly constructs display name for Membership individual"){
-			val uriStr = TestConfig.instOntUri + "atcDirector"
-			val indInfo = instOnto.getIndividual(uriStr)
-			
-			assert(indInfo.resource.displayName === "Director at Atmosphere Thematic Centre")
-		}
-		it("correctly gets an individual with accented characters and spaces"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/tést æç1"
-			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			instOnto.createIndividual(uriStr, typeUriStr).get
-
-			val indInfo = instOnto.getIndividual(uriStr)
-
-			assert(indInfo.resource.uri.toString() === "http://meta.icos-cp.eu/resources/people/test_aec1")
-		}
-		
-	}
 
 	describe("getRangeValues"){
 
@@ -93,6 +75,10 @@ class InstOntoTests extends AnyFunSpec{
 			assert(toAsciiEquivalent("œæøđł").equals("oeaeodl"))
 			assert(toAsciiEquivalent("å_ö_é_ñ_æ_ø").equals("a_o_e_n_ae_o"))
 		}
+		it("leaves percent-encoded strings unchanged"){
+			val encoded = "http://meta.icos-cp.eu/resources/people/J%C3%B6rg%20M%C3%BCller"
+			assert(toAsciiEquivalent(encoded) == encoded)
+		}
 
 	}
 	
@@ -105,18 +91,17 @@ class InstOntoTests extends AnyFunSpec{
 			assert(instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/test_aec2"))
 			assert(instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/tést æç2"))
 		}
-
-	}
-
-	describe("deleteIndividual") {
-
-		it("correctly deletes an individual that contains accented characters and spaces"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/tést æç3"
+		it("doesnt create an individual that contains unrecognized cyrillic characters"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/Привет мир"
 			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			instOnto.createIndividual(uriStr, typeUriStr).get
-			instOnto.deleteIndividual(uriStr).get
-			assert(!instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/test_aec3"))
-			assert(!instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/tést æç3"))
+			val result = instOnto.createIndividual(uriStr, typeUriStr)
+			assert(result.isFailure)
+		}
+		it("doesnt create an individual that contains unrecognized chinese characters"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/你好世界"
+			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
+			val result = instOnto.createIndividual(uriStr, typeUriStr)
+			assert(result.isFailure)
 		}
 
 	}

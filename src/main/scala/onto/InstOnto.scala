@@ -207,6 +207,7 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 
 	def createIndividual(uriStr: String, typeUriStr: String): Try[Unit] = {
 		if(hasIndividual(uriStr)) Failure(new Exception("Individual already exists!") with NoStackTrace)
+		if (toAsciiEquivalent(uriStr.replace(" ", "_")).length() < uriStr.length()) Failure(new Exception("Some unrecognized characters are dropped after normalization") with NoStackTrace)
 		else Try{
 			val uri = factory.createIRI(toAsciiEquivalent(uriStr.replace(" ", "_")))
 			val typeUri = factory.createIRI(typeUriStr)

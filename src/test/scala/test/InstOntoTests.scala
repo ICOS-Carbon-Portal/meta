@@ -1,7 +1,5 @@
 package se.lu.nateko.cp.meta.test
 
-import scala.language.unsafeNulls
-
 import org.eclipse.rdf4j.query.parser.sparql.SPARQLParser
 import org.eclipse.rdf4j.query.parser.ParsedTupleQuery
 import org.scalatest.funspec.AnyFunSpec
@@ -19,6 +17,17 @@ class InstOntoTests extends AnyFunSpec{
 		(new SPARQLParser).parseQuery(query, null) match
 			case parsed: ParsedTupleQuery => parsed
 			case other => fail(s"Expected ParsedTupleQuery, got ${other.getClass.getSimpleName}")
+
+	describe("getIndividual"){
+
+		it("correctly constructs display name for Membership individual"){
+			val uri = new URI(TestConfig.instOntUri + "atcDirector")
+			val indInfo = instOnto.getIndividual(uri)
+			
+			assert(indInfo.resource.displayName === "Director at Atmosphere Thematic Centre")
+		}
+		
+	}
 
 	describe("getRangeValues"){
 
@@ -90,6 +99,24 @@ class InstOntoTests extends AnyFunSpec{
 			instOnto.createIndividual(uriStr, typeUriStr).get
 			assert(instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/test_aec2"))
 			assert(instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/tést æç2"))
+		}
+		it("correctly creates 'Strasse' individual"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/Straße"
+			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
+			val result = instOnto.createIndividual(uriStr, typeUriStr).get
+			assert(result == "http://meta.icos-cp.eu/resources/people/Strasse")
+		}
+		it("correctly creates 'Thordis_Gudmundsdottir' individual"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/Þórdís Guðmundsdóttir"
+			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
+			val result = instOnto.createIndividual(uriStr, typeUriStr).get
+			assert(result == "http://meta.icos-cp.eu/resources/people/Thordis_Gudmundsdottir")
+		}
+		it("correctly creates 'Aegir' individual"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/Ægir"
+			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
+			val result = instOnto.createIndividual(uriStr, typeUriStr).get
+			assert(result == "http://meta.icos-cp.eu/resources/people/Aegir")
 		}
 		it("doesnt create an individual that contains unrecognized cyrillic characters"){
 			val uriStr = "http://meta.icos-cp.eu/resources/people/Привет мир"

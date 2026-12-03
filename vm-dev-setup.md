@@ -11,7 +11,6 @@ This guide only covers what is different on a VM: SSH, port forwarding, VS Code,
 - **The code lives on the VM.** You edit it from your PC through VS Code's Remote-SSH extension, so there is nothing to sync.
 - **Everything runs on the VM**: sbt, Node.js, Metals and the Docker containers.
 - **Your browser reaches the services through SSH tunnels.** meta and data only listen on `127.0.0.1` on the VM, so they are never exposed to the network. A tunnel makes `localhost:<port>` on your PC reach the same port on the VM.
-- **nginx is optional.** `http://localhost:9094/` and `http://localhost:9011/` work without it but you can use `https://metalocal.icos-cp.eu` and `https://datalocal.icos-cp.eu` if you prefer.
 
 ## Requirements
 
@@ -122,7 +121,7 @@ git config --global user.email "<your.email@example.com>"
 
 Be aware that **restoring backups needs the backup server alias on the VM.** The restore playbooks connect to the backup server by its SSH alias. Add the same `Host` block as on your PC to `~/.ssh/config` on the VM. Your key reaches it through agent forwarding.
 
-Follow the [infrastructure README](https://github.com/ICOS-Carbon-Portal/infrastructure#getting-started) on the VM.
+Follow the [infrastructure README](https://github.com/ICOS-Carbon-Portal/infrastructure#getting-started) on the VM, but **do the Nginx section on your PC** to be able to use `metalocal` and `datalocal`.
 
 Check that the containers are up:
 
@@ -182,10 +181,6 @@ tmux source-file ~/.tmux.conf
 ```
 
 With mouse mode on, hold `Shift` to select text with your terminal's normal selection.
-
-## 7. (Optional) Use metalocal and datalocal
-
-To open the services at `https://metalocal.icos-cp.eu` and `https://datalocal.icos-cp.eu`, as with a local setup, follow [infrastructure: Nginx](https://github.com/ICOS-Carbon-Portal/infrastructure#nginx), but do steps 1 to 4 *(`/etc/hosts`, certificates, nginx config, reload)* on your PC, and do step 5 *(the `metaHost`/`dataHost` settings)* **on the VM**.
 
 ---
 

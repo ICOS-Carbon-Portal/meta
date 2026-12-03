@@ -11,7 +11,7 @@ This guide only covers what is different on a VM: SSH, port forwarding, VS Code,
 - **The code lives on the VM.** You edit it from your PC through VS Code's Remote-SSH extension, so there is nothing to sync.
 - **Everything runs on the VM**: sbt, Node.js, Metals and the Docker containers.
 - **Your browser reaches the services through SSH tunnels.** meta and data only listen on `127.0.0.1` on the VM, so they are never exposed to the network. A tunnel makes `localhost:<port>` on your PC reach the same port on the VM.
-- **No web server (nginx) is needed.** In production, nginx handles HTTPS and the public domain names. For development you open the services directly through the tunnels, just like locally.
+- **nginx is optional.** `http://localhost:9094/` and `http://localhost:9011/` work without it but you can use `https://metalocal.icos-cp.eu` and `https://datalocal.icos-cp.eu` if you prefer.
 
 ## Requirements
 
@@ -183,6 +183,10 @@ tmux source-file ~/.tmux.conf
 
 With mouse mode on, hold `Shift` to select text with your terminal's normal selection.
 
+## 7. (Optional) Use metalocal and datalocal
+
+To open the services at `https://metalocal.icos-cp.eu` and `https://datalocal.icos-cp.eu`, as with a local setup, follow [infrastructure: Nginx](https://github.com/ICOS-Carbon-Portal/infrastructure#nginx), but do steps 1 to 4 *(`/etc/hosts`, certificates, nginx config, reload)* on your PC, and do step 5 *(the `metaHost`/`dataHost` settings)* **on the VM**.
+
 ---
 
 ## Troubleshooting
@@ -192,3 +196,4 @@ With mouse mode on, hold `Shift` to select text with your terminal's normal sele
 | `bind [127.0.0.1]:<port>: Address already in use` when connecting | Something on your PC already uses that port, often a local instance of the same service. Stop it, or forward to another local port: `LocalForward 19094 localhost:9094`, then open `http://localhost:19094/`. |
 | `permission denied` on `/var/run/docker.sock` | Run `sudo usermod -aG docker $USER`, then run `newgrp docker`. |
 | sbt can't resolve dependencies | The VM must reach `repo.icos-cp.eu`. Check for a proxy or firewall: `curl -I https://repo.icos-cp.eu/`. |
+| `502 Bad Gateway` on `metalocal` / `datalocal` | nginx on your PC can't reach the port. Check that the SSH session or VS Code is connected, and that the service is up: `curl -I http://127.0.0.1:9094/` on the VM. |

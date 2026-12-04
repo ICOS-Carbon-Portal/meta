@@ -141,8 +141,14 @@
 
     <owl:ObjectProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/hasManufacturer">
         <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Device"/>
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_new"/>
+        <rdfs:domain>
+            <owl:Class>
+                <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Device"/>
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_new"/>
+                </owl:unionOf>
+            </owl:Class>
+        </rdfs:domain>
         <rdfs:range rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/CommercialCompany"/>
         <rdfs:label>manufacturer</rdfs:label>
     </owl:ObjectProperty>
@@ -152,8 +158,14 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/hasOwner -->
 
     <owl:ObjectProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/hasOwner">
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Platform"/>
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_Instance"/>
+        <rdfs:domain>
+            <owl:Class>
+                <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Platform"/>
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_Instance"/>
+                </owl:unionOf>
+            </owl:Class>
+        </rdfs:domain>
         <rdfs:range>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">
@@ -817,8 +829,14 @@
 
     <owl:DatatypeProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/hasModelName">
         <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Device"/>
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_new"/>
+        <rdfs:domain>
+            <owl:Class>
+                <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Device"/>
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_new"/>
+                </owl:unionOf>
+            </owl:Class>
+        </rdfs:domain>
         <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
         <rdfs:label>model</rdfs:label>
     </owl:DatatypeProperty>
@@ -982,12 +1000,12 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/hasSerialNumber -->
 
     <owl:DatatypeProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/hasSerialNumber">
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_Instance"/>
         <rdfs:domain>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">
                     <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Instrument"/>
                     <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor"/>
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_Instance"/>
                 </owl:unionOf>
             </owl:Class>
         </rdfs:domain>
@@ -1125,8 +1143,14 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/measuresSkos -->
 
     <owl:DatatypeProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/measuresSkos">
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Device"/>
-        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_new"/>
+        <rdfs:domain>
+            <owl:Class>
+                <owl:unionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Device"/>
+                    <rdf:Description rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/Sensor_new"/>
+                </owl:unionOf>
+            </owl:Class>
+        </rdfs:domain>
         <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
         <rdfs:label>measures (SKOS)</rdfs:label>
     </owl:DatatypeProperty>

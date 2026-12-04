@@ -207,15 +207,23 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 	def hasIndividual(uriStr: String): Boolean = instServer.access: conn ?=>
 		conn.hasStatement(factory.createIRI(normalizeUri(uriStr)), RDF.TYPE, null)
 
-	def createIndividual(uriStr: String, typeUriStr: String): Try[String] =
+	def validateNewUri(uriStr: String): Try[String] =
 		val normalized = normalizeUri(uriStr)
-		if hasIndividual(uriStr) then
-			Failure(new Exception("Individual already exists!") with NoStackTrace)
-		else if normalized.length < uriStr.length then
+		if normalized.length < uriStr.length then
 			Failure(new Exception("Some unrecognized characters are dropped after normalization") with NoStackTrace)
-		else Try{
-			instServer.addInstance(factory.createIRI(normalized), factory.createIRI(typeUriStr))
-		}.flatten.map(_ => normalized)
+		else if hasIndividual(uriStr) then
+			Failure(new Exception("Individual already exists!") with NoStackTrace)
+		else scala.util.Success(normalized)
+
+	def isUriFree(uriStr: String): Boolean = validateNewUri(uriStr).isSuccess
+
+	def createIndividual(uriStr: String, typeUriStr: String): Try[String] =
+		validateNewUri(uriStr).flatMap: normalized =>
+			Try{
+				val uri = factory.createIRI(toAsciiEquivalent(uriStr.replace(" ", "_")))
+				val typeUri = factory.createIRI(typeUriStr)
+				instServer.addInstance(uri, typeUri)
+			}.flatten.map(_ => normalized)
 
 	def deleteIndividual(uriStr: String): Try[Unit] = Try:
 		val uri = factory.createIRI(uriStr)

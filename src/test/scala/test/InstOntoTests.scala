@@ -90,6 +90,23 @@ class InstOntoTests extends AnyFunSpec{
 		}
 
 	}
+
+	describe("isUriFree") {
+
+		it("accepts an individual that contains accented characters and spaces"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/tést æç1"
+			assert(instOnto.isUriFree(uriStr))
+		}
+		it("doesnt accept an individual that contains cyrillic characters"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/Привет мир"
+			assert(!instOnto.isUriFree(uriStr))
+		}
+		it("doesnt accept an individual that contains chinese characters"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/你好世界"
+			assert(!instOnto.isUriFree(uriStr))
+		}
+
+	}
 	
 	describe("createIndividual") {
 

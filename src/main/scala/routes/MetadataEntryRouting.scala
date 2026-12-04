@@ -57,7 +57,7 @@ class MetadataEntryRouting(authRouting: AuthenticationRouting)(using envriConfig
 			} ~
 			pathSuffix("checkIfUriIsFree"){
 				parameter("uri"){ uriStr =>
-					complete(JsBoolean(!instOnto.hasIndividual(uriStr)))
+					complete(JsBoolean(instOnto.isUriFree(uriStr)))
 				}
 			} ~
 			pathSuffix("getRangeValues"){

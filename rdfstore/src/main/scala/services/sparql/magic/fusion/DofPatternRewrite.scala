@@ -51,7 +51,7 @@ private[magic] object DofPatternRewrite{
 		None
 	}
 
-	def replaceNode(node: TupleExpr): Unit = node match{
+	private def replaceNode(node: TupleExpr): Unit = node match{
 		case slice: Slice => slice.setOffset(0)
 		case o: Order => replaceUnaryOp(o)
 		case g: Group => replaceUnaryOp(g)
@@ -65,7 +65,7 @@ private[magic] object DofPatternRewrite{
 
 	private def replaceUnaryOp(op: UnaryTupleOperator): Unit = safelyReplace(op, op.getArg)
 
-	def safelyReplace(expr: TupleExpr, replacement: TupleExpr): Unit = {
+	private def safelyReplace(expr: TupleExpr, replacement: TupleExpr): Unit = {
 		val parent = expr.getParentNode
 		if(parent != null){
 			parent.replaceChildNode(expr, replacement)

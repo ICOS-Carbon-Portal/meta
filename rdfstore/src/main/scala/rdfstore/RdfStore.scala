@@ -30,7 +30,7 @@ import scala.util.{Failure, Success}
 /** The RDF storage with its citations, derived metadata, SPARQL magic index and SPARQL endpoint */
 private[rdfstore] final class RdfStore private (
 	val repo: SailRepository,
-	val citer: CitationProvider,
+	private val citer: CitationProvider,
 	val derivedMetadata: DerivedMetadataService,
 	val sparqlServer: Rdf4jSparqlServer,
 	/** The SPARQL endpoint of the repository with only the stored statements */
@@ -44,7 +44,7 @@ private[rdfstore] final class RdfStore private (
 
 	/** Completes when the index is initialized; the geo index keeps building in the background */
 	/** The repository with only the stored statements, without the SPARQL magic index or derived metadata */
-	def vanillaRepo: Repository = citer.repo
+	private def vanillaRepo: Repository = citer.repo
 
 	def initSparqlMagicIndex(): Future[Unit] = indexData.map(idx => sail.initSparqlMagicIndex(idx): Unit)
 

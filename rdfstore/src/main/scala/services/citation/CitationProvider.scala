@@ -23,9 +23,9 @@ class CitationProvider(
 	val repo: Repository,
 	val doiCiter: CitationClient,
 	core: MetaCoreConfig,
-	val lenses: RdfLenses,
+	private val lenses: RdfLenses,
 	pidFactory: PidFactory,
-	val externalObjs: ExternalObjFetcher,
+	private val externalObjs: ExternalObjFetcher,
 ):
 	private val log = LoggerFactory.getLogger(getClass())
 	import StatementSource.*
@@ -39,9 +39,9 @@ class CitationProvider(
 	val server = new Rdf4jInstanceServer(repo)
 
 	val metaVocab = new CpmetaVocab(repo.getValueFactory)
-	val vocab = new CpVocab(repo.getValueFactory)
+	private val vocab = new CpVocab(repo.getValueFactory)
 
-	val citer = new CitationMaker(doiCiter, vocab, metaVocab, core, externalObjs)
+	private val citer = new CitationMaker(doiCiter, vocab, metaVocab, core, externalObjs)
 
 	val metaReader = StaticObjectReader(vocab, metaVocab, lenses, pidFactory, Some(citer), Some(externalObjs))
 
@@ -50,7 +50,7 @@ class CitationProvider(
 		getDoiCitation(res).orElse:
 			getCitableItem(res).flatMap(_.references.citationString)
 
-	def getReferences(res: Resource): Option[References] = server.access:
+	private def getReferences(res: Resource): Option[References] = server.access:
 		getCitableItem(res)(using RdfLens.global).map(_.references)
 
 	/** References together with the status of the citation fetched from a DOI or an external repository.

@@ -35,7 +35,7 @@ private[sparql] object GeoIndex:
 
 	case class DataObjCov(val idx: Int, val geo: Geometry)
 
-	def calculateBoundingBox(shapes: Seq[Geometry]): Geometry =
+	private def calculateBoundingBox(shapes: Seq[Geometry]): Geometry =
 		val collection = GeometryCollection(shapes.toArray, JtsGeoFactory)
 		collection.getEnvelope()
 
@@ -87,7 +87,7 @@ private[sparql] object GeoIndex:
 	end CompositeCluster
 
 
-	def createClusterHierarchy: CompositeCluster =
+	private def createClusterHierarchy: CompositeCluster =
 
 		val f = JtsGeoFactory
 

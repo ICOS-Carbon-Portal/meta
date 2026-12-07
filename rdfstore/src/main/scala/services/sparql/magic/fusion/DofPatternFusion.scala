@@ -232,14 +232,14 @@ private[magic] object DofPatternFusion{
 			this.nonMagicNodeIds == other.nonMagicNodeIds
 
 		def isPureCpIndexQuery: Boolean = nonMagicQMNodes.isEmpty
-		def nonMagicNodeIds = nonMagicQMNodes.map(System.identityHashCode).toSet
+		private def nonMagicNodeIds = nonMagicQMNodes.map(System.identityHashCode).toSet
 	}
 
 	final case class UniqueKeywordsFusion(bindingName: String, expression: TupleExpr, fusion: DobjListFusion) extends FusionPattern
 
-	type PlainFusionRes = (Filter, Set[TupleExpr])
+	private type PlainFusionRes = (Filter, Set[TupleExpr])
 	type VarPropLookup = Map[QVar, Property]
-	type NamedVarPropLookup = Map[NamedVar, Property]
+	private type NamedVarPropLookup = Map[NamedVar, Property]
 
 	def unionVarProps(varProps: Seq[NamedVarPropLookup]): Option[NamedVarPropLookup] = varProps match{
 		case Nil => Some(Map.empty[NamedVar, Property])
@@ -254,7 +254,7 @@ private[magic] object DofPatternFusion{
 		}
 	}
 
-	def getPropValueFilter(v: QVar, prop: Property, vvals: Map[QVar, ValueInfoPattern]): Option[(Filter, Set[TupleExpr])] = {
+	private def getPropValueFilter(v: QVar, prop: Property, vvals: Map[QVar, ValueInfoPattern]): Option[(Filter, Set[TupleExpr])] = {
 
 		val valsExprsOpt: Option[(Seq[Value], Set[TupleExpr])] = vvals.get(v).flatMap{vip =>
 			vip.vals.map(_.toSeq -> vip.providers.toSet)

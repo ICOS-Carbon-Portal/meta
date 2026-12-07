@@ -81,7 +81,7 @@ private[sparql] object Property{
 
 	import scala.deriving.Mirror.SumOf
 	import scala.compiletime.{erasedValue, summonInline}
-	type ConcreteProp = Property & Singleton
+	private type ConcreteProp = Property & Singleton
 	/** TODO ATTENTION Fragile code. findSubSingletons should be re-written to support automatic discovery of all singletons
 	 * inheriting from Property. Then the explicit listing will not be needed.*/
 	val allConcrete: Set[ConcreteProp] = {

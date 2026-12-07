@@ -43,14 +43,14 @@ object DerivedMetadataService:
 		)
 
 	/** Derived metadata is not available for any resource */
-	def unavailable(factory: ValueFactory): DerivedMetadataService =
+	private[rdfstore] def unavailable(factory: ValueFactory): DerivedMetadataService =
 		new DerivedMetadataService(factory, resource =>
 			DerivedMetadataResult(new URI(resource.stringValue), "unavailable", None)
 		, _ => false
 		)
 
 	/** Derived metadata is ready for the given resources only */
-	def fixed(factory: ValueFactory, values: Map[URI, DerivedMetadata]): DerivedMetadataService =
+	private[rdfstore] def fixed(factory: ValueFactory, values: Map[URI, DerivedMetadata]): DerivedMetadataService =
 		new DerivedMetadataService(factory, resource =>
 			val uri = new URI(resource.stringValue)
 			values.get(uri) match

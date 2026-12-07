@@ -110,7 +110,7 @@ private[fusion] object DofPattern{
 
 	final case class StatementPattern2(pred: IRI, sp: StatementPattern){
 		assert(sp.getPredicateVar.getValue == pred, "StatementPattern's predicate value must be a specified IRI")
-		def sourceVar = QVar(sp.getSubjectVar)
+		private def sourceVar = QVar(sp.getSubjectVar)
 		def targetVar = QVar(sp.getObjectVar)
 	}
 

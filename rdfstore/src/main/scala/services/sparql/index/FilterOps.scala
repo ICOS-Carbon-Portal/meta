@@ -34,14 +34,14 @@ private[sparql] object FilterOps{
 			case other => other
 		}
 
-		def removeRedundantReqProps: Filter = {
+		private def removeRedundantReqProps: Filter = {
 			val alreadyRequired = propsRequiredByFilters
 			replace{
 				case Exists(prop) if alreadyRequired.contains(prop) => All
 			}
 		}
 
-		def propsRequiredByFilters: Set[Property] = self match{
+		private def propsRequiredByFilters: Set[Property] = self match{
 			case And(subs) => subs.map(_.propsRequiredByFilters).reduce(_ union _)
 			case ContFilter(prop, _) => Set(prop)
 			case CategFilter(prop, _) => Set(prop)
@@ -49,7 +49,7 @@ private[sparql] object FilterOps{
 			case _ => Set.empty
 		}
 
-		def replace(pf: PartialFunction[Filter, Filter]): Filter = pf.orElse[Filter, Filter]{
+		private def replace(pf: PartialFunction[Filter, Filter]): Filter = pf.orElse[Filter, Filter]{
 			case And(filters) => And(filters.map(_.replace(pf)))
 			case Or(filters) => Or(filters.map(_.replace(pf)))
 			case other => other
@@ -72,7 +72,7 @@ private[sparql] object FilterOps{
 				case _ => Nil
 			})
 
-		def mergeIntervals: Filter = self match{
+		private def mergeIntervals: Filter = self match{
 			case And(filters) =>
 
 				val (minMaxes, rest) = filters.partitionMap(_ match{

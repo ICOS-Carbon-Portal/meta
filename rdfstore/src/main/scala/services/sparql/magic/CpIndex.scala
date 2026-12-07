@@ -160,5 +160,5 @@ private[sparql] object CpIndex:
 		def idx: Int
 	}
 
-	val UpdateQueueSize = 1 << 13
+	private val UpdateQueueSize = 1 << 13
 

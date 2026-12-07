@@ -181,7 +181,7 @@ private[sparql] object QueryStreaming {
 		/** Makes the query fail on the thread evaluating it; returns immediately */
 		def cancel(): Unit = cancelled = true
 
-		def check(): Unit = {
+		private def check(): Unit = {
 			if (cancelled) throw QueryInterruptedException("SPARQL query evaluation was cancelled")
 		}
 	}

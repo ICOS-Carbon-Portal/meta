@@ -15,4 +15,4 @@ trait SparqlServer:
 	 * Serializes the query results to one of the standard formats, depending on HTTP content negotiation
 	 */
 	def marshaller: ToResponseMarshaller[SparqlRequest]
-	def shutdown(): Unit
+	private[api] def shutdown(): Unit

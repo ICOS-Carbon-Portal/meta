@@ -67,7 +67,7 @@ class RouteTest extends AnyWordSpec with Matchers with ScalatestRouteTest with B
 	)
 	private val binding = Await.result(Http().newServerAt("127.0.0.1", 0).bind(route), 5.seconds)
 
-	"the standalone RDF store" should:
+	"the RDF store" should:
 		"find the RDF logs to restore in the shared cpmeta config" in:
 			val config = ConfigLoader.default
 			val logs = RdfLogManager.configuredLogs(config.instanceServers).map(c => c.name -> c).toMap

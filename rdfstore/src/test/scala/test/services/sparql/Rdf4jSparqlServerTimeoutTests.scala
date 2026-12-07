@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql
+package se.lu.nateko.cp.meta.services.sparql
 
 import scala.language.unsafeNulls
 
@@ -18,7 +18,6 @@ import se.lu.nateko.cp.meta.SparqlServerConfig
 import se.lu.nateko.cp.meta.api.SparqlRequest
 import se.lu.nateko.cp.meta.rdfstore.Quota
 import se.lu.nateko.cp.meta.services.CpmetaVocab
-import se.lu.nateko.cp.meta.services.sparql.Rdf4jSparqlServer
 import se.lu.nateko.cp.meta.services.sparql.magic.{CpEnrichedTripleSource, StatementsEnricher}
 
 import java.lang.reflect.Proxy

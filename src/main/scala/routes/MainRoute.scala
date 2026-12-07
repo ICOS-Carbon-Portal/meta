@@ -34,7 +34,7 @@ object MainRoute {
 		}
 	}
 
-	def apply(db: MetaDb, metaFlow: MetaFlow, config: CpmetaConfig)(using sys: ActorSystem, ctxt: ExecutionContext): Route =
+	def apply(db: MetaDb, metaFlow: MetaFlow, sparqlRoute: Route, config: CpmetaConfig)(using sys: ActorSystem, ctxt: ExecutionContext): Route =
 
 		given LoggingBus = sys.eventStream
 		given EnvriConfigs = config.core.envriConfigs
@@ -64,6 +64,7 @@ object MainRoute {
 		).route
 
 		handleExceptions(exceptionHandler){
+			sparqlRoute ~
 			metaEntryRoute ~
 			uploadRoute ~
 			doiRoute ~

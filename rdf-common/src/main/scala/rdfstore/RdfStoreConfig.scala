@@ -4,7 +4,7 @@ import scala.language.unsafeNulls
 
 import java.net.URI
 
-/** Where the meta service, which serves the RDF store routes, listens; meta derives its rdfStore endpoints from it */
+/** Where rdfStore listens; the meta service derives its rdfStore endpoints from it */
 case class RdfStoreConfig(httpBindInterface: String, port: Int):
 	private def baseUrl: URI = new URI(s"http://$httpBindInterface:$port")
 	private[rdfstore] def sparqlEndpoint: URI = baseUrl.resolve("/internal/sparql")

@@ -10,6 +10,8 @@ import se.lu.nateko.cp.meta.core.algo.HierarchicalBitmap.*
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.services.sparql.index
 import se.lu.nateko.cp.meta.services.sparql.index.*
+import se.lu.nateko.cp.meta.services.sparql.index.Filter.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
 import se.lu.nateko.cp.meta.utils.asOptInstanceOf
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
@@ -17,21 +19,25 @@ import scala.util.Try
 import scala.util.matching.Regex
 import eu.icoscp.envri.Envri
 
-class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envri: Option[Envri]){
+import DofPattern.*
+import DofPatternFusion.DobjListFusion
+import QueryModelOps.splitTriple
+
+private[magic] class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envri: Option[Envri]){
 	import FilterPatternSearch.*
 
 	def parseFilterExpr(expr: ValueExpr): Option[index.Filter] = expr match {
 		case and: And => for(
 			left <- parseFilterExpr(and.getLeftArg);
 			right <- parseFilterExpr(and.getRightArg)
-		) yield index.And(Seq(left, right))
+		) yield index.Filter.And(Seq(left, right))
 
 		case or: Or => for(
 			left <- parseFilterExpr(or.getLeftArg);
 			right <- parseFilterExpr(or.getRightArg)
-		) yield index.Or(Seq(left, right))
+		) yield index.Filter.Or(Seq(left, right))
 
-		case not: Not => parseFilterExpr(not.getArg).map(index.Not(_))
+		case not: Not => parseFilterExpr(not.getArg).map(index.Filter.Not(_))
 
 		case cmp: Compare =>
 			(cmp.getLeftArg, cmp.getRightArg) match{
@@ -46,9 +52,9 @@ class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envr
 				val (s, p, o) = splitTriple(sp)
 
 				if(meta.isNextVersionOf == p.getValue && s.isAnonymous && !s.hasValue && isDobj(o))
-					Some(index.Exists(DeprecationFlag))
+					Some(index.Filter.Exists(DeprecationFlag))
 				else if(!o.hasValue && isDobj(s))
-					getExistsPropLookup(meta).get(p.getValue).map(index.Exists(_))
+					getExistsPropLookup(meta).get(p.getValue).map(index.Filter.Exists(_))
 				else None
 
 			case expr =>
@@ -113,7 +119,7 @@ class FilterPatternSearch(varProps: Map[QVar, Property], meta: CpmetaVocab, envr
 
 }
 
-object FilterPatternSearch{
+private[magic] object FilterPatternSearch{
 	import Compare.CompareOp.*
 
 	def swapOp(op: Compare.CompareOp): Compare.CompareOp = op match{

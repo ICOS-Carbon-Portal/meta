@@ -4,7 +4,11 @@ import scala.language.unsafeNulls
 
 import org.eclipse.rdf4j.query.algebra.{BinaryTupleOperator, Filter, Group, Order, SingletonSet, Slice, TupleExpr, UnaryTupleOperator, QueryModelNode}
 
-object DofPatternRewrite{
+import DofPattern.*
+import DofPatternFusion.*
+import QueryModelOps.*
+
+private[magic] object DofPatternRewrite{
 
 	def rewrite(queryTop: TupleExpr, fusions: Seq[FusionPattern]): Unit = fusions.foreach{
 		case UniqueKeywordsFusion(bindingName, expression, fusion) => {

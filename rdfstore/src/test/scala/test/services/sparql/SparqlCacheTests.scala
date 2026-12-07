@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql
+package se.lu.nateko.cp.meta.routes
 
 import akka.actor.ActorSystem
 import akka.http.scaladsl.model.{ContentTypes, HttpEntity, HttpResponse}
@@ -9,7 +9,6 @@ import akka.util.ByteString
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funsuite.AnyFunSuite
 import se.lu.nateko.cp.meta.core.crypto.Sha256Sum
-import se.lu.nateko.cp.meta.routes.SparqlCache
 
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, Future}

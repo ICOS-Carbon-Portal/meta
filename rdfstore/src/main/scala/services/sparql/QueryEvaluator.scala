@@ -14,7 +14,7 @@ import java.io.OutputStream
 
 import QueryStreaming.{IteratingResultWriting, ResultWriting}
 
-trait QueryEvaluator[Q <: Query] {
+private[sparql] trait QueryEvaluator[Q <: Query] {
 	def evaluate(query: Q, os: OutputStream): ResultWriting
 
 	/** See QueryStreaming.source */
@@ -27,44 +27,47 @@ trait QueryEvaluator[Q <: Query] {
 	): Source[ByteString, NotUsed] = QueryStreaming.source(this, getConnection, queryStr, dataset, dispatcher, onFinish)
 }
 
-class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvaluator[TupleQuery] {
+private[sparql] object QueryEvaluator {
 
-	override def evaluate(query: TupleQuery, os: OutputStream): ResultWriting = {
-		val resultWriter = wf.getWriter(os)
-		val tupleRes = query.evaluate()
-		IteratingResultWriting(tupleRes, resultWriter.startQueryResult(tupleRes.getBindingNames()), resultWriter.handleSolution, resultWriter.endQueryResult)
+	class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvaluator[TupleQuery] {
+
+		override def evaluate(query: TupleQuery, os: OutputStream): ResultWriting = {
+			val resultWriter = wf.getWriter(os)
+			val tupleRes = query.evaluate()
+			IteratingResultWriting(tupleRes, resultWriter.startQueryResult(tupleRes.getBindingNames()), resultWriter.handleSolution, resultWriter.endQueryResult)
+		}
 	}
-}
 
 
-class GraphQueryEvaluator(wf: RDFWriterFactory) extends QueryEvaluator[GraphQuery] {
+	class GraphQueryEvaluator(wf: RDFWriterFactory) extends QueryEvaluator[GraphQuery] {
 
-	override def evaluate(query: GraphQuery, os: OutputStream): ResultWriting = {
-		val resultWriter = wf.getWriter(os)
-		val graphRes = query.evaluate()
-		IteratingResultWriting(
-			graphRes,
-			{
-				resultWriter.startRDF()
-				graphRes.getNamespaces().forEach(resultWriter.handleNamespace)
-			},
-			resultWriter.handleStatement,
-			resultWriter.endRDF
-		)
+		override def evaluate(query: GraphQuery, os: OutputStream): ResultWriting = {
+			val resultWriter = wf.getWriter(os)
+			val graphRes = query.evaluate()
+			IteratingResultWriting(
+				graphRes,
+				{
+					resultWriter.startRDF()
+					graphRes.getNamespaces().forEach(resultWriter.handleNamespace)
+				},
+				resultWriter.handleStatement,
+				resultWriter.endRDF
+			)
+		}
 	}
-}
 
 
-class BooleanQueryEvaluator(wf: BooleanQueryResultWriterFactory) extends QueryEvaluator[BooleanQuery] {
+	class BooleanQueryEvaluator(wf: BooleanQueryResultWriterFactory) extends QueryEvaluator[BooleanQuery] {
 
-	override def evaluate(query: BooleanQuery, os: OutputStream): ResultWriting = {
-		val answer = query.evaluate()
-		new ResultWriting {
-			def writeNext(): Boolean = {
-				wf.getWriter(os).handleBoolean(answer)
-				false
+		override def evaluate(query: BooleanQuery, os: OutputStream): ResultWriting = {
+			val answer = query.evaluate()
+			new ResultWriting {
+				def writeNext(): Boolean = {
+					wf.getWriter(os).handleBoolean(answer)
+					false
+				}
+				def close(): Unit = ()
 			}
-			def close(): Unit = ()
 		}
 	}
 }

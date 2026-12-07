@@ -36,7 +36,7 @@ import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab}
 import se.lu.nateko.cp.meta.utils.Validated
 import se.lu.nateko.cp.meta.MetaDb
 import se.lu.nateko.cp.meta.test.TestConfig
-import se.lu.nateko.cp.meta.test.services.sparql.regression.CitationClientDummy
+import se.lu.nateko.cp.meta.services.sparql.regression.CitationClientDummy
 
 import java.net.URI
 import scala.concurrent.Future

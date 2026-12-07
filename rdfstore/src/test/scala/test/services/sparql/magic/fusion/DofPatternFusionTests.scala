@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql.magic.fusion
+package se.lu.nateko.cp.meta.services.sparql.magic.fusion
 
 import scala.language.unsafeNulls
 
@@ -11,6 +11,8 @@ import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.core.algo.HierarchicalBitmap
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.services.sparql.index.*
+import se.lu.nateko.cp.meta.services.sparql.index.Filter.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
 import se.lu.nateko.cp.meta.services.sparql.magic.fusion.*
 
 import HierarchicalBitmap.{EqualsFilter, IntervalFilter}

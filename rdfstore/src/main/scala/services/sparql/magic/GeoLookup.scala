@@ -14,10 +14,10 @@ import se.lu.nateko.cp.meta.services.upload.StaticObjectReader
 import se.lu.nateko.cp.meta.utils.rdf4j.Rdf4jStatement
 
 private[sparql] class GeoLookup(staticObjReader: StaticObjectReader)(using conn: GlobConn):
-	val metaVocab = staticObjReader.metaVocab
-	val reader = GeoJsonReader()
+	private val metaVocab = staticObjReader.metaVocab
+	private val reader = GeoJsonReader()
 
-	def geoFeatureToJtsGeometry(gf: GeoFeature): Geometry =
+	private def geoFeatureToJtsGeometry(gf: GeoFeature): Geometry =
 		val jsonStr = GeoJson.fromFeature(gf).toString
 		reader.read(jsonStr)
 

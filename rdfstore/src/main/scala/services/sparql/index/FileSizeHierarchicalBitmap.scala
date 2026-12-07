@@ -11,7 +11,7 @@ import scala.collection.IndexedSeq
 private[sparql] object FileSizeHierarchicalBitmap:
 	import HierarchicalBitmap.*
 
-	val SpilloverThreshold = 513
+	private val SpilloverThreshold = 513
 
 	private val logFactor = Long.MaxValue / Math.log(Long.MaxValue)
 

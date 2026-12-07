@@ -43,19 +43,19 @@ import org.slf4j.LoggerFactory
 
 
 trait PlainDoiCiter:
-	def getCitationEager(doi: Doi, style: CitationStyle): Option[Try[String]]
-	def getDoiEager(doi: Doi): Option[Try[DoiMeta]]
+	private[citation] def getCitationEager(doi: Doi, style: CitationStyle): Option[Try[String]]
+	private[citation] def getDoiEager(doi: Doi): Option[Try[DoiMeta]]
 
 trait CitationClient extends PlainDoiCiter:
 	protected def citCache: CitationCache = TrieMap.empty
 	protected def doiCache: DoiCache = TrieMap.empty
 
 	def getCitation(doi: Doi, citationStyle: CitationStyle): Future[String]
-	def getDoiMeta(doi: Doi): Future[DoiMeta]
+	private[citation] def getDoiMeta(doi: Doi): Future[DoiMeta]
 
 	//not waiting for HTTP; only returns string if the result previously citCached
-	def getCitationEager(doi: Doi, citationStyle: CitationStyle): Option[Try[String]] = getCitation(doi, citationStyle).value
-	def getDoiEager(doi: Doi): Option[Try[DoiMeta]] = getDoiMeta(doi).value
+	private[citation] def getCitationEager(doi: Doi, citationStyle: CitationStyle): Option[Try[String]] = getCitation(doi, citationStyle).value
+	private[citation] def getDoiEager(doi: Doi): Option[Try[DoiMeta]] = getDoiMeta(doi).value
 
 	def dropCache(doi: Doi): Unit =
 		CitationStyle.values.foreach(style => citCache.remove(doi -> style))
@@ -78,7 +78,7 @@ class CitationClientImpl (
 		val key = doi -> citationStyle
 		withTimeout(fetchIfNeeded(key, citCache, fetchCitation), s"Citation formatting for $doi")
 
-	def getDoiMeta(doi: Doi): Future[DoiMeta] =
+	private[citation] def getDoiMeta(doi: Doi): Future[DoiMeta] =
 		withTimeout(fetchIfNeeded(doi, doiCache, fetchDoiMeta), s"DOI metadata for $doi")
 
 	private def withTimeout[T](fut: Future[T], serviceName: String): Future[T] =
@@ -105,7 +105,7 @@ class CitationClientImpl (
 				case _ => fut
 		}
 
-	def warmupOneCitation(doi: Doi): Future[Validated[Done]] =
+	private def warmupOneCitation(doi: Doi): Future[Validated[Done]] =
 		log.debug(s"Warming up citation cache for DOI $doi")
 
 		val allFuts = CitationStyle.values.map{ citStyle =>
@@ -116,7 +116,7 @@ class CitationClientImpl (
 		}
 		Future.reduceLeft(allFuts.toIndexedSeq)(Validated.merge)
 
-	def warmupOneDoiMeta(doi: Doi): Future[Validated[Done]] =
+	private def warmupOneDoiMeta(doi: Doi): Future[Validated[Done]] =
 		log.debug(s"Warming up doi meta cache for DOI $doi")
 
 		fetchIfNeeded(doi, doiCache, fetchDoiMeta).transform{
@@ -198,12 +198,12 @@ object CitationClient:
 	import spray.json.*
 	import scala.concurrent.ExecutionContext.Implicits.global
 	private val log = LoggerFactory.getLogger(getClass())
-	type Key = (Doi, CitationStyle)
-	type CitationCache = TrieMap[Key, Future[String]]
-	type DoiCache = TrieMap[Doi, Future[DoiMeta]]
+	private[citation] type Key = (Doi, CitationStyle)
+	private[citation] type CitationCache = TrieMap[Key, Future[String]]
+	private[citation] type DoiCache = TrieMap[Doi, Future[DoiMeta]]
 
-	val citCacheDumpFile = Paths.get("./citationsCacheDump.json")
-	val doiCacheDumpFile = Paths.get("./doiMetaCacheDump.json")
+	private val citCacheDumpFile = Paths.get("./citationsCacheDump.json")
+	private val doiCacheDumpFile = Paths.get("./doiMetaCacheDump.json")
 
 
 	def readCitCache(): Future[CitationCache] =

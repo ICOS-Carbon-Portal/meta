@@ -122,7 +122,7 @@ private[magic] class FilterPatternSearch(varProps: Map[QVar, Property], meta: Cp
 private[magic] object FilterPatternSearch{
 	import Compare.CompareOp.*
 
-	def swapOp(op: Compare.CompareOp): Compare.CompareOp = op match{
+	private def swapOp(op: Compare.CompareOp): Compare.CompareOp = op match{
 		case EQ => EQ
 		case GE => LE
 		case GT => LT
@@ -166,7 +166,7 @@ private[magic] object FilterPatternSearch{
 	}
 
 
-	def getExistsPropLookup(meta: CpmetaVocab): Map[Value, Property] = Map(
+	private def getExistsPropLookup(meta: CpmetaVocab): Map[Value, Property] = Map(
 		meta.hasName         -> FileName,
 		meta.hasSizeInBytes  -> FileSize,
 		meta.hasVariableName -> HasVarList,

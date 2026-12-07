@@ -58,16 +58,16 @@ private[sparql] object IndexData:
 import IndexData.*
 
 final class IndexData(nObjects: Int)(
-	// These members are public only because of serialization, and should not be accessed directly.
+	// These members are visible outside the class only because of serialization, and should not be accessed directly.
 
 	val objs: ArrayBuffer[ObjEntry] = new ArrayBuffer(nObjects),
-	val idLookup: AnyRefMap[Sha256Sum, Int] = new AnyRefMap(nObjects * 2),
-	val keywordsToSpecs: AnyRefMap[String, Set[IRI]] = AnyRefMap.empty,
-	val boolMap: AnyRefMap[BoolProperty, MutableRoaringBitmap] = AnyRefMap.empty,
-	val categMaps: AnyRefMap[CategProp, AnyRefMap[?, MutableRoaringBitmap]] = AnyRefMap.empty,
-	val contMap: AnyRefMap[ContProp, HierarchicalBitmap[?]] = AnyRefMap.empty,
-	val stats: AnyRefMap[StatKey, MutableRoaringBitmap] = AnyRefMap.empty,
-	val initOk: MutableRoaringBitmap = emptyBitmap
+	private[sparql] val idLookup: AnyRefMap[Sha256Sum, Int] = new AnyRefMap(nObjects * 2),
+	private[sparql] val keywordsToSpecs: AnyRefMap[String, Set[IRI]] = AnyRefMap.empty,
+	private[sparql] val boolMap: AnyRefMap[BoolProperty, MutableRoaringBitmap] = AnyRefMap.empty,
+	private[sparql] val categMaps: AnyRefMap[CategProp, AnyRefMap[?, MutableRoaringBitmap]] = AnyRefMap.empty,
+	private[sparql] val contMap: AnyRefMap[ContProp, HierarchicalBitmap[?]] = AnyRefMap.empty,
+	private[sparql] val stats: AnyRefMap[StatKey, MutableRoaringBitmap] = AnyRefMap.empty,
+	private[sparql] val initOk: MutableRoaringBitmap = emptyBitmap
 ) extends Serializable:
 	private val log = LoggerFactory.getLogger(getClass())
 
@@ -77,7 +77,7 @@ final class IndexData(nObjects: Int)(
 	private def submEndBm = DatetimeHierarchicalBitmap(SubmEndGeo(objs))
 	private def fileNameBm = StringHierarchicalBitmap(FileNameGeo(objs))
 
-	def boolBitmap(prop: BoolProperty): ImmutableRoaringBitmap = {
+	private[sparql] def boolBitmap(prop: BoolProperty): ImmutableRoaringBitmap = {
 		mutableBoolBitmap(prop)
 	}
 
@@ -85,14 +85,14 @@ final class IndexData(nObjects: Int)(
 		boolMap.getOrElseUpdate(prop, emptyBitmap)
 	}
 
-	def getObjectKeywords(objectIds: ImmutableRoaringBitmap): Iterable[String] = {
+	private[sparql] def getObjectKeywords(objectIds: ImmutableRoaringBitmap): Iterable[String] = {
 		categoryKeys(Keyword).collect {
 			case keyword if !BufferFastAggregation.and(objectIds, keywordBitmap(Seq(keyword))).isEmpty() =>
 				keyword
 		}
 	}
 
-	def bitmap(prop: ContProp): HierarchicalBitmap[prop.ValueType] =
+	private[sparql] def bitmap(prop: ContProp): HierarchicalBitmap[prop.ValueType] =
 		contMap.getOrElseUpdate(
 			prop,
 			prop match {
@@ -107,7 +107,7 @@ final class IndexData(nObjects: Int)(
 			}
 		).asInstanceOf[HierarchicalBitmap[prop.ValueType]]
 
-	def categoryBitmap(prop: CategProp, values: Iterable[prop.ValueType]): ImmutableRoaringBitmap = {
+	private[sparql] def categoryBitmap(prop: CategProp, values: Iterable[prop.ValueType]): ImmutableRoaringBitmap = {
 		prop match {
 			case Keyword =>
 				keywordBitmap(values.asInstanceOf[Iterable[Keyword.ValueType]])
@@ -118,11 +118,11 @@ final class IndexData(nObjects: Int)(
 		}
 	}
 
-	def categoryBitmapBy(prop: CategProp, predicate: prop.ValueType => Boolean): ImmutableRoaringBitmap = {
+	private[sparql] def categoryBitmapBy(prop: CategProp, predicate: prop.ValueType => Boolean): ImmutableRoaringBitmap = {
 		categoryBitmap(prop, categoryKeys(prop).filter(predicate))
 	}
 
-	def categoryKeys(prop: CategProp): Set[prop.ValueType] = {
+	private[sparql] def categoryKeys(prop: CategProp): Set[prop.ValueType] = {
 		prop match
 			case Keyword =>
 				val keywordsToObjs = categMap(Keyword)
@@ -148,7 +148,7 @@ final class IndexData(nObjects: Int)(
 		BufferFastAggregation.or(LazyList(specObjects, objects).flatten*)
 	}
 
-	def processUpdate(
+	private[sparql] def processUpdate(
 		statement: Rdf4jStatement, isAssertion: Boolean, vocab: CpmetaVocab
 	)(using StatementSource, EnvriConfigs): Unit =
 		import vocab.*
@@ -486,7 +486,7 @@ final class IndexData(nObjects: Int)(
 
 	// Retrieves or creates an ObjEntry,
 	// and returns immutable view of it through ObjInfo interface.
-	def getObjInfo(hash: Sha256Sum): ObjInfo = {
+	private[sparql] def getObjInfo(hash: Sha256Sum): ObjInfo = {
 		getObjEntry(hash)
 	}
 

@@ -159,8 +159,8 @@ private[magic] class DofPatternSearch(meta: CpmetaVocab){
 }
 
 private[magic] object DofPatternSearch{
-	final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
-	object DistinctKeywordsExtension {
+	private final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
+	private object DistinctKeywordsExtension {
 		def unapply(expr: TupleExpr): Option[DistinctKeywordsExtension] = {
 			expr match {
 				case ext: Extension => findDistinctKeywordsBinding(ext).map(bindingName =>
@@ -183,7 +183,7 @@ private[magic] object DofPatternSearch{
 		}
 	}
 
-	def mergeProjectionPatterns(patt: DofPattern): DofPattern = patt match{
+	private def mergeProjectionPatterns(patt: DofPattern): DofPattern = patt match{
 
 		case pdp @ ProjectionDofPattern(inner: ProjectionDofPattern, _, _, _, None) =>
 			mergeProjectionPatterns(pdp.copy(inner = DofPattern.Empty) join inner)

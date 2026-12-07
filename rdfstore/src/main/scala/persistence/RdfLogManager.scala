@@ -43,10 +43,10 @@ final class RdfLogManager private (
 end RdfLogManager
 
 object RdfLogManager:
-	final case class RestoreResult(attemptedLogs: Int):
+	private[persistence] final case class RestoreResult(attemptedLogs: Int):
 		def invalidatesIndex: Boolean = attemptedLogs > 0
 
-	final case class LogConfig(
+	private[persistence] final case class LogConfig(
 		name: String,
 		context: URI,
 		fromId: Option[Int],
@@ -60,7 +60,7 @@ object RdfLogManager:
 		def shouldRestore(isFreshStore: Boolean): Boolean =
 			!skipAtStart.getOrElse(!isFreshStore)
 
-	final case class Binding(name: String, context: IRI, log: RdfLogReader, replay: ReplayPolicy)
+	private final case class Binding(name: String, context: IRI, log: RdfLogReader, replay: ReplayPolicy)
 
 	def configuredLogs(instanceServers: InstanceServersConfig): Seq[LogConfig] =
 		val specific = instanceServers.specific.values.flatMap: config =>

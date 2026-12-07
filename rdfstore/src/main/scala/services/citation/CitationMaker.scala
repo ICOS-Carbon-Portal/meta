@@ -36,7 +36,7 @@ private[citation] class CitationMaker(
 	vocab: CpVocab,
 	metaVocab: CpmetaVocab,
 	coreConf: MetaCoreConfig,
-	val externalObjs: ExternalObjFetcher
+	private val externalObjs: ExternalObjFetcher
 ) extends StaticObjectReferenceProvider:
 	private val log = LoggerFactory.getLogger(getClass())
 	import CitationMaker.*
@@ -47,7 +47,7 @@ private[citation] class CitationMaker(
 
 	private def defaultTimezoneId(using envri: Envri): String = envriConfs(envri).defaultTimezoneId
 
-	val attrProvider = new AttributionProvider(vocab, metaVocab)
+	private val attrProvider = new AttributionProvider(vocab, metaVocab)
 
 	def getItemCitationInfo(item: CitableItem): References = item.references.copy(
 		citationString = doiEager(item, CitationStyle.HTML).flatten.flatMap(_.toOption),

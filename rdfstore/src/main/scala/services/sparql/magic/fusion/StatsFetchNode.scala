@@ -6,7 +6,7 @@ import se.lu.nateko.cp.meta.services.sparql.magic.fusion.StatsFetchPatternSearch
 
 import scala.jdk.CollectionConverters.SeqHasAsJava
 
-class StatsFetchNode(
+private[magic] class StatsFetchNode(
 	val countVarName: String,
 	val group: GroupPattern
 ) extends AbstractQueryModelNode with TupleExpr{

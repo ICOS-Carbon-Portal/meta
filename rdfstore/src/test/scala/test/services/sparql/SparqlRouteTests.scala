@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql
+package se.lu.nateko.cp.meta.services.sparql
 
 import scala.language.unsafeNulls
 
@@ -15,8 +15,7 @@ import org.scalatest.funspec.AsyncFunSpec
 import se.lu.nateko.cp.meta.SparqlServerConfig
 import se.lu.nateko.cp.meta.api.SparqlRequest
 import se.lu.nateko.cp.meta.routes.SparqlRoute
-import se.lu.nateko.cp.meta.services.sparql.Rdf4jSparqlServer
-import se.lu.nateko.cp.meta.test.services.sparql.regression.TestDb
+import se.lu.nateko.cp.meta.services.sparql.regression.TestDb
 
 import scala.concurrent.Future
 

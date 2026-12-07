@@ -23,7 +23,7 @@ import index.IndexData
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 
 
-type MainSail = FederatedServiceResolverClient & NotifyingSail:
+private[magic] type MainSail = FederatedServiceResolverClient & NotifyingSail:
 	def setEvaluationStrategyFactory(factory: EvaluationStrategyFactory): Unit
 
 
@@ -102,7 +102,7 @@ class CpNotifyingSail(
 end CpNotifyingSail
 
 
-class CpNotifyingSailConnection(
+private[magic] class CpNotifyingSailConnection(
 	inner: NotifyingSailConnection,
 	enricher: StatementsEnricher
 ) extends NotifyingSailConnectionWrapper(inner):

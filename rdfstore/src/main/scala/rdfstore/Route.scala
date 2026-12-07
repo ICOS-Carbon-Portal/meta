@@ -10,24 +10,21 @@ import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.{Directive1, Route}
 import org.eclipse.rdf4j.query.{MalformedQueryException, QueryLanguage}
 import org.eclipse.rdf4j.repository.Repository
-import se.lu.nateko.cp.meta.SparqlServerConfig
 import se.lu.nateko.cp.meta.api.{SparqlRequest, SparqlServer}
 import se.lu.nateko.cp.meta.rdfstore.DerivedMetadataJsonProtocol.given
-import se.lu.nateko.cp.meta.routes.SparqlRoute
 import se.lu.nateko.cp.meta.routes.SparqlRoute.entityStrictifyTimeout
 import se.lu.nateko.cp.meta.utils.rdf4j.transact
 
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
-/** The HTTP API of the RDF store: the public SPARQL endpoint, and the internal endpoints used by meta */
+/** The internal HTTP API of the RDF store, used by meta */
 private[rdfstore] object Route:
 
 	def apply(
 		repo: Repository,
 		/** Serves queries on the stored statements only, without the SPARQL magic index or derived metadata */
 		vanillaSparql: SparqlServer,
-		sparqlConf: SparqlServerConfig,
 		derivedMetadata: DerivedMetadataService,
 		makeReadonly: String => Future[String]
 	)(using
@@ -73,8 +70,7 @@ private[rdfstore] object Route:
 								then update(body)
 								else runQuery(body, dataset)
 
-		SparqlRoute(sparqlConf)
-		~ path("internal" / "sparql"):
+		path("internal" / "sparql"):
 			internalSparqlRoute(executeUnloggedUpdate)
 		~ path("internal" / "vanilla" / "sparql"):
 			internalSparqlRoute(rejectUpdate)(using vanillaSparql.marshaller)

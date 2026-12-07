@@ -7,6 +7,7 @@ import org.eclipse.rdf4j.query.algebra.*
 
 object StatementPatternSearch{
 	import PatternFinder.*
+	import QueryModelOps.{areWithinCommonJoin, splitTriple}
 
 	def byPredicate(predValue: IRI): TopNodeSearch[StatementPattern] = takeNode
 		.ifIs[StatementPattern]

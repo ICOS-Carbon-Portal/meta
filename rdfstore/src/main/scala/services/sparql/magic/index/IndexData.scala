@@ -23,8 +23,9 @@ import se.lu.nateko.cp.meta.services.CpVocab
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.services.linkeddata.Hash
 import se.lu.nateko.cp.meta.services.sparql.index.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
 import se.lu.nateko.cp.meta.services.sparql.index.StringHierarchicalBitmap.StringGeo
-import se.lu.nateko.cp.meta.services.sparql.magic.ObjInfo
+import se.lu.nateko.cp.meta.services.sparql.magic.CpIndex.ObjInfo
 import se.lu.nateko.cp.meta.utils.parseCommaSepList
 import se.lu.nateko.cp.meta.utils.parseJsonStringArray
 import se.lu.nateko.cp.meta.utils.rdf4j.===
@@ -42,16 +43,19 @@ import scala.collection.mutable.ArrayBuffer
 // associed with them, or the last object is removed.
 private val retainedCategoryKeys: Seq[CategProp] = Seq(Spec)
 
-final class DataStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataStart)
-final class DataEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataEnd)
-final class SubmStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionStart)
-final class SubmEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionEnd)
-final class FileNameGeo(objs: IndSeq[ObjEntry]) extends StringGeo(objs.apply(_).fName)
+private[sparql] object IndexData:
+	final class DataStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataStart)
+	final class DataEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).dataEnd)
+	final class SubmStartGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionStart)
+	final class SubmEndGeo(objs: IndSeq[ObjEntry]) extends DateTimeGeo(objs(_).submissionEnd)
+	final class FileNameGeo(objs: IndSeq[ObjEntry]) extends StringGeo(objs.apply(_).fName)
 
-final case class StatKey(spec: IRI, submitter: IRI, station: Option[IRI], site: Option[IRI])
-final case class StatEntry(key: StatKey, count: Int)
+	final case class StatKey(spec: IRI, submitter: IRI, station: Option[IRI], site: Option[IRI])
+	final case class StatEntry(key: StatKey, count: Int)
 
-def emptyBitmap = MutableRoaringBitmap.bitmapOf()
+	def emptyBitmap = MutableRoaringBitmap.bitmapOf()
+
+import IndexData.*
 
 final class IndexData(nObjects: Int)(
 	// These members are public only because of serialization, and should not be accessed directly.

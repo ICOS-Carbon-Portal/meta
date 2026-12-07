@@ -3,7 +3,7 @@ import org.eclipse.rdf4j.query.algebra.{AbstractQueryModelNode, TupleExpr, Query
 
 // This is a special node which is only used to carry a wrapped DataObjectFetchNode.
 // Execution is entirely managed by us in CpEvaluationStrategyFactory, hence we can ignore all visitors.
-final case class UniqueKeywordsNode(bindingName: String, inner: DataObjectFetchNode) extends AbstractQueryModelNode with TupleExpr {
+private[magic] final case class UniqueKeywordsNode(bindingName: String, inner: DataObjectFetchNode) extends AbstractQueryModelNode with TupleExpr {
 	override def getSignature(): String = s"UniqueKeywordsNode($inner)"
 	override def visit[X <: Exception](visitor: QueryModelVisitor[X]): Unit = {}
 

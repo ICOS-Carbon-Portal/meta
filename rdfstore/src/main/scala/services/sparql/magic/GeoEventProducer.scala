@@ -9,9 +9,10 @@ import se.lu.nateko.cp.meta.api.RdfLens.GlobConn
 import se.lu.nateko.cp.meta.core.data.DatasetType
 import se.lu.nateko.cp.meta.instanceserver.StatementSource.{getSingleUri, getSingleDouble, getHashsum, getSingleString}
 import se.lu.nateko.cp.meta.services.CpmetaVocab
+import se.lu.nateko.cp.meta.services.sparql.magic.GeoIndex.GeoEvent
 import se.lu.nateko.cp.meta.utils.Validated
 
-class GeoEventProducer(cpIndex: CpIndex, metaVocab: CpmetaVocab, geoLookup: GeoLookup):
+private[magic] class GeoEventProducer(cpIndex: CpIndex, metaVocab: CpmetaVocab, geoLookup: GeoLookup):
 	private val geoJsonReader = GeoJsonReader()
 
 	def getDobjEvents(dobj: IRI)(using GlobConn): Validated[Seq[GeoEvent]] =

@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.citation
+package se.lu.nateko.cp.meta.services.citation
 
 import scala.language.unsafeNulls
 

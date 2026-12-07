@@ -25,26 +25,33 @@ class Rdf4jInstanceServer(repo: Repository, val readContexts: Seq[IRI], val writ
 		factory.createIRI(prefix.stringValue.stripSuffix("/") + "/", UUID.randomUUID.toString)
 
 	def getStatements(subject: Option[IRI], predicate: Option[IRI], obj: Option[Value]): CloseableIterator[Statement] =
-		StatementPatternErrors.describe(subject.orNull, predicate.orNull, obj.orNull, readContexts):
-			repo.access(conn =>
-				conn.getStatements(
-					subject.getOrElse(null),
-					predicate.getOrElse(null),
-					obj.getOrElse(null),
-					false,
-					readContexts*)
-			)
+		describeErrors(subject, predicate, obj)(getStatementsUnchecked(subject, predicate, obj))
+
+	private def getStatementsUnchecked(subject: Option[IRI], predicate: Option[IRI], obj: Option[Value]): CloseableIterator[Statement] =
+		repo.access(conn => 
+			conn.getStatements(
+				subject.getOrElse(null),
+				predicate.getOrElse(null),
+				obj.getOrElse(null),
+				false,
+				readContexts*)
+		)
 
 	def hasStatement(subject: Option[IRI], predicate: Option[IRI], obj: Option[Value]): Boolean =
-		StatementPatternErrors.describe(subject.orNull, predicate.orNull, obj.orNull, readContexts):
-			repo.accessEagerly(conn =>
-				conn.hasStatement(
-					subject.getOrElse(null),
-					predicate.getOrElse(null),
-					obj.getOrElse(null),
-					false,
-					readContexts*)
-			)
+		describeErrors(subject, predicate, obj)(hasStatementUnchecked(subject, predicate, obj))
+
+	private def hasStatementUnchecked(subject: Option[IRI], predicate: Option[IRI], obj: Option[Value]): Boolean =
+		repo.accessEagerly(conn =>
+			conn.hasStatement(
+				subject.getOrElse(null),
+				predicate.getOrElse(null),
+				obj.getOrElse(null),
+				false,
+				readContexts*)
+		)
+
+	private def describeErrors[T](subject: Option[IRI], predicate: Option[IRI], obj: Option[Value])(body: => T): T =
+		StatementPatternErrors.describe(subject.orNull, predicate.orNull, obj.orNull, readContexts)(body)
 
 	def applyAll(updates: Seq[RdfUpdate])(cotransact: => Unit = ()): Try[Unit] = repo.transact(conn =>
 		updates.foreach(update => {

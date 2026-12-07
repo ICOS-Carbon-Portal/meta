@@ -16,7 +16,7 @@ class ConfigLoaderTests extends AnyFunSpec:
 				.getValue("cpmeta").parseAs[CpmetaConfig]
 
 			assert(config.port === 9094)
-			assert(config.rdfStore.port === 9095)
+			assert(config.rdfStore.port === 9999)
 			assert(config.instanceServers.specific("instanceschema").ingestion.exists(
 				_.ingesterId == "cpMetaOnto"
 			))

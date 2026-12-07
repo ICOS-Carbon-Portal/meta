@@ -28,7 +28,7 @@ import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success}
 
 /** The RDF storage with its citations, derived metadata, SPARQL magic index and SPARQL endpoint */
-final class RdfStore private (
+private[rdfstore] final class RdfStore private (
 	val repo: SailRepository,
 	val citer: CitationProvider,
 	val derivedMetadata: DerivedMetadataService,
@@ -61,7 +61,7 @@ final class RdfStore private (
 
 end RdfStore
 
-object RdfStore:
+private[rdfstore] object RdfStore:
 
 	/** Opens the storage, restores the configured RDF logs and ingests the schema ontologies.
 	  * Restoring the SPARQL magic index starts here, but it is only initialized by `initSparqlMagicIndex`.

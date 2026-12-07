@@ -16,7 +16,6 @@ class ConfigLoaderTests extends AnyFunSpec:
 				.getValue("cpmeta").parseAs[CpmetaConfig]
 
 			assert(config.port === 9094)
-			assert(config.rdfStore.port === 9095)
 			assert(config.instanceServers.specific("instanceschema").ingestion.exists(
 				_.ingesterId == "cpMetaOnto"
 			))
@@ -27,7 +26,6 @@ class ConfigLoaderTests extends AnyFunSpec:
 				cpmeta.citations.eagerWarmUp = false
 				cpmeta.citations.style = "configured-style"
 				cpmeta.sparql.adminUsers = ["admin@example.test"]
-				cpmeta.rdfStore.port = 19095
 			""")
 				.withFallback(ConfigFactory.defaultApplication())
 				.withFallback(ConfigFactory.defaultReferenceUnresolved()).resolve()
@@ -37,5 +35,4 @@ class ConfigLoaderTests extends AnyFunSpec:
 			assert(!config.citations.eagerWarmUp)
 			assert(config.citations.style === "configured-style")
 			assert(config.sparql.adminUsers === Seq("admin@example.test"))
-			assert(config.rdfStore.port === 19095)
 

@@ -20,8 +20,8 @@ import se.lu.nateko.cp.meta.utils.rdf4j.transact
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
-/** The HTTP API of the standalone RDF store: the public SPARQL endpoint, and the internal endpoints used by meta */
-object Route:
+/** The HTTP API of the RDF store: the public SPARQL endpoint, and the internal endpoints used by meta */
+private[rdfstore] object Route:
 
 	def apply(
 		repo: Repository,
@@ -92,5 +92,3 @@ object Route:
 		~ path("admin" / "read-only"):
 			post:
 				entity(as[String]) { message => complete(makeReadonly(message)) }
-		~ pathEndOrSingleSlash:
-			complete(StatusCodes.NotFound)

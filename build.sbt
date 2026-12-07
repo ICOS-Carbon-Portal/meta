@@ -161,7 +161,7 @@ lazy val rdfStore = (project in file("rdfstore"))
 	)
 
 lazy val meta = (project in file("."))
-	// meta runs the RDF store, serving its routes and reaching it over HTTP
+	// meta runs the RDF store, and reaches it over HTTP on its internal endpoints
 	.dependsOn(metaCore, rdfCommon, rdfStore, metaCore % "test->test", rdfCommon % "test->test", rdfStore % "test->test")
 	.enablePlugins(SbtTwirl,IcosCpSbtDeployPlugin)
 	.settings(

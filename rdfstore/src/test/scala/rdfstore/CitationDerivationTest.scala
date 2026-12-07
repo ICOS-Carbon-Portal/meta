@@ -10,7 +10,7 @@ import se.lu.nateko.cp.meta.ConfigLoader
 import se.lu.nateko.cp.meta.api.PidFactory
 import se.lu.nateko.cp.meta.services.citation.CitationProvider
 import se.lu.nateko.cp.meta.services.external.{ExternalObjFetcher, ExternalProviders}
-import se.lu.nateko.cp.meta.test.services.sparql.regression.{CitationClientDummy, TestDb}
+import se.lu.nateko.cp.meta.services.sparql.regression.{CitationClientDummy, TestDb}
 
 import scala.concurrent.Future
 

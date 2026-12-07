@@ -31,7 +31,7 @@ private class CitationInfo(
 	val citText: Option[String],
 )
 
-class CitationMaker(
+private[citation] class CitationMaker(
 	doiCiter: PlainDoiCiter,
 	vocab: CpVocab,
 	metaVocab: CpmetaVocab,
@@ -325,7 +325,7 @@ class CitationMaker(
 
 end CitationMaker
 
-object CitationMaker:
+private[citation] object CitationMaker:
 
 	private[meta] def formatPersonName(person: Person): String =
 		require(person.firstName.replaceAll("(?U)\\s", "").nonEmpty, "Citation author must have a non-blank given name")

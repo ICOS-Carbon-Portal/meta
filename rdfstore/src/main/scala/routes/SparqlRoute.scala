@@ -164,7 +164,7 @@ object SparqlRoute:
 
 end SparqlRoute
 
-class SparqlCache(maxCacheableQuerySize: Int)(using system: ActorSystem):
+private[routes] class SparqlCache(maxCacheableQuerySize: Int)(using system: ActorSystem):
 	import system.dispatcher
 	private val inner = LfuCache.apply[Sha256Sum, RouteResult]
 

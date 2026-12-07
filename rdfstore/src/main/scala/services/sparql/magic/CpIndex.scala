@@ -15,8 +15,9 @@ import se.lu.nateko.cp.meta.instanceserver.RdfUpdate
 import se.lu.nateko.cp.meta.instanceserver.StatementSource
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.services.sparql.index.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
 import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData
-import se.lu.nateko.cp.meta.services.sparql.magic.index.StatEntry
+import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData.StatEntry
 import se.lu.nateko.cp.meta.utils.*
 import se.lu.nateko.cp.meta.utils.async.ReadWriteLocking
 import se.lu.nateko.cp.meta.utils.rdf4j.*
@@ -30,27 +31,7 @@ import scala.jdk.CollectionConverters.IteratorHasAsScala
 
 import CpIndex.*
 
-trait ObjSpecific{
-	def hash: Sha256Sum
-	def uri(factory: ValueFactory): IRI
-}
-
-trait ObjInfo extends ObjSpecific{
-	def spec: IRI
-	def submitter: IRI
-	def station: IRI
-	def site: IRI
-	def fileName: Option[String]
-	def sizeInBytes: Option[Long]
-	def samplingHeightMeters: Option[Float]
-	def dataStartTime: Option[Instant]
-	def dataEndTime: Option[Instant]
-	def submissionStartTime: Option[Instant]
-	def submissionEndTime: Option[Instant]
-	def idx: Int
-}
-
-class CpIndex(sail: Sail, geo: Future[GeoIndex], data: IndexData)(using EnvriConfigs) extends ReadWriteLocking:
+private[sparql] class CpIndex(sail: Sail, geo: Future[GeoIndex], data: IndexData)(using EnvriConfigs) extends ReadWriteLocking:
 	private val log = LoggerFactory.getLogger(getClass())
 	private val filtering = Filtering(data, geo)
 
@@ -158,6 +139,26 @@ class CpIndex(sail: Sail, geo: Future[GeoIndex], data: IndexData)(using EnvriCon
 end CpIndex
 
 
-object CpIndex:
+private[sparql] object CpIndex:
+	trait ObjSpecific{
+		def hash: Sha256Sum
+		def uri(factory: ValueFactory): IRI
+	}
+
+	trait ObjInfo extends ObjSpecific{
+		def spec: IRI
+		def submitter: IRI
+		def station: IRI
+		def site: IRI
+		def fileName: Option[String]
+		def sizeInBytes: Option[Long]
+		def samplingHeightMeters: Option[Float]
+		def dataStartTime: Option[Instant]
+		def dataEndTime: Option[Instant]
+		def submissionStartTime: Option[Instant]
+		def submissionEndTime: Option[Instant]
+		def idx: Int
+	}
+
 	val UpdateQueueSize = 1 << 13
 

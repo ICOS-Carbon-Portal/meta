@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql.regression
+package se.lu.nateko.cp.meta.services.sparql.regression
 
 import scala.language.unsafeNulls
 

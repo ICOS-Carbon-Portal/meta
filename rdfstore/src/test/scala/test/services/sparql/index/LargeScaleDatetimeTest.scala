@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql.index
+package se.lu.nateko.cp.meta.services.sparql.index
 
 import scala.language.unsafeNulls
 

@@ -6,7 +6,7 @@ import org.eclipse.rdf4j.query.algebra.evaluation.impl.EvaluationStatistics
 import org.eclipse.rdf4j.query.algebra.evaluation.optimizer.{OrderLimitOptimizer, QueryJoinOptimizer, StandardQueryOptimizerPipeline}
 import org.eclipse.rdf4j.query.algebra.evaluation.{EvaluationStrategy, QueryOptimizer, QueryOptimizerPipeline, TripleSource}
 
-class CpQueryOptimizerPipeline(
+private[magic] class CpQueryOptimizerPipeline(
 	strat: EvaluationStrategy,
 	tripleSource: TripleSource,
 	stats: EvaluationStatistics

@@ -17,7 +17,7 @@ import scala.util.Using
 class GeoIndexProvider(using ExecutionContext):
 	private val log = LoggerFactory.getLogger(getClass())
 
-	def index(
+	private[sparql] def index(
 		sail: Sail, cpIndex: CpIndex, staticObjReader: StaticObjectReader
 	): Future[(GeoIndex, GeoEventProducer)] = Future:
 		sail.accessEagerly:

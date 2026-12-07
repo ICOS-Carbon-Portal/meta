@@ -58,7 +58,7 @@ private[sparql] class QuotaManager(config: SparqlServerConfig, executor: Executo
 
 		if(hist.runs.isEmpty && hist.queue.isEmpty) q -= cid
 
-	case class QueryRun(start: Instant, streamingStart: Option[Instant], stop: Option[Instant]):
+	private case class QueryRun(start: Instant, streamingStart: Option[Instant], stop: Option[Instant]):
 
 		def isOngoing = stop.isEmpty
 		def streamingStarted = streamingStart.isDefined
@@ -127,10 +127,10 @@ end QuotaManager
 
 private[sparql] object QuotaManager:
 
-	type ClientId = String
-	type QueryId = Long
+	private type ClientId = String
+	private type QueryId = Long
 
-	val NoClient: ClientId = "localhost"
+	private val NoClient: ClientId = "localhost"
 
 	trait QueryQuotaManager extends Executor:
 		def cid: ClientId

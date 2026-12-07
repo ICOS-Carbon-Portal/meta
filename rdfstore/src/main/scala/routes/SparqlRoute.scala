@@ -37,18 +37,18 @@ object SparqlRoute:
 
 	val entityStrictifyTimeout: FiniteDuration = 10.seconds
 
-	val getClientIp: Directive1[String] = optionalHeaderValueByName(`X-Forwarded-For`.name).flatMap:
+	private val getClientIp: Directive1[String] = optionalHeaderValueByName(`X-Forwarded-For`.name).flatMap:
 		case Some(ip) if ip.trim.nonEmpty => provide(ip)
 		case _ => complete(StatusCodes.BadRequest -> "Public SPARQL requests must pass through the trusted reverse proxy.")
 
-	val withPermissiveCorsHeader: Directive0 = optionalHeaderValueByType(Origin).tflatMap{
+	private val withPermissiveCorsHeader: Directive0 = optionalHeaderValueByType(Origin).tflatMap{
 		case Tuple1(Some(orHeader)) =>
 			val headers = orHeader.origins.map(`Access-Control-Allow-Origin`.apply)
 			respondWithHeaders(headers)
 		case Tuple1(None) => respondWithHeaders(`Access-Control-Allow-Origin`.*)
 	}
 
-	val exceptionHandler = ExceptionHandler{
+	private val exceptionHandler = ExceptionHandler{
 		case err => complete(
 			StatusCodes.InternalServerError -> (err.getMessage + "\n" + getStackTrace(err))
 		)

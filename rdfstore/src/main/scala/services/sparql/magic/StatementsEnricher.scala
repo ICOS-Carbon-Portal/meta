@@ -72,5 +72,5 @@ class StatementsEnricher(derived: DerivedMetadataService, metaVocab: CpmetaVocab
 }
 
 object StatementsEnricher{
-	type StatIter = CloseableIteration[? <: Statement]
+	private[sparql] type StatIter = CloseableIteration[? <: Statement]
 }

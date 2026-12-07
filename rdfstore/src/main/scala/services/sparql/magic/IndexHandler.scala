@@ -53,7 +53,7 @@ import scala.util.{Failure, Success}
 
 class IndexHandler(scheduler: Scheduler)(using ExecutionContext):
 
-	def getListener(
+	private[sparql] def getListener(
 		sail: Sail,
 		metaVocab: CpmetaVocab,
 		index: CpIndex,
@@ -88,10 +88,10 @@ object IndexHandler{
 	//import com.esotericsoftware.minlog.Log
 	//Log.DEBUG()
 
-	def storagePath = Paths.get("./sparqlMagicIndex.bin")
+	private def storagePath = Paths.get("./sparqlMagicIndex.bin")
 	def dropStorage(): Unit = Files.deleteIfExists(storagePath)
 
-	def makeKryo: Kryo =
+	private[sparql] def makeKryo: Kryo =
 		val kryo = Kryo()
 		kryo.setRegistrationRequired(true)
 		kryo.setReferences(false)
@@ -116,7 +116,7 @@ object IndexHandler{
 		kryo
 
 
-	def store(idx: CpIndex): Future[Done] = Future{
+	private[sparql] def store(idx: CpIndex): Future[Done] = Future{
 		given Kryo = makeKryo
 		dropStorage()
 		val fos = FileOutputStream(storagePath.toFile)
@@ -124,7 +124,7 @@ object IndexHandler{
 		storeToStream(idx, gzos)
 	}.flatten
 
-	def storeToStream(idx: CpIndex, os: OutputStream)(using kryo: Kryo): Future[Done] = Future{
+	private[sparql] def storeToStream(idx: CpIndex, os: OutputStream)(using kryo: Kryo): Future[Done] = Future{
 		val output = Output(os)
 		kryo.writeObject(output, idx.serializableData)
 		output.close()
@@ -142,7 +142,7 @@ object IndexHandler{
 		}
 	}.flatten
 
-	def restoreFromStream(is: InputStream)(using kryo: Kryo): Future[IndexData] = Future{
+	private[sparql] def restoreFromStream(is: InputStream)(using kryo: Kryo): Future[IndexData] = Future{
 		val input = Input(is)
 		val data = kryo.readObject(input, classOf[IndexData])
 		input.close()
@@ -271,7 +271,7 @@ private object IndexSerializers:
 
 	end IndexDataSerializer
 
-	class ObjEntrySerializer(prefixIndex: IndexedSeq[String]) extends Serializer[ObjEntry]:
+	private class ObjEntrySerializer(prefixIndex: IndexedSeq[String]) extends Serializer[ObjEntry]:
 
 		override def write(kryo: Kryo, output: Output, obj: ObjEntry): Unit =
 			kryo.writeObject(output, obj.hash)
@@ -330,20 +330,20 @@ private object IndexSerializers:
 			)
 
 
-	object IriSerializer extends Serializer[IRI]:
+	private object IriSerializer extends Serializer[IRI]:
 		override def write(kryo: Kryo, output: Output, iri: IRI): Unit =
 			output.writeString(iri.stringValue())
 
 		override def read(kryo: Kryo, input: Input, tpe: Class[? <: IRI]): IRI =
 			Values.iri(input.readString())
 
-	class IndexedIriWriter(index: Map[IRI, Int]) extends Serializer[IRI]:
+	private class IndexedIriWriter(index: Map[IRI, Int]) extends Serializer[IRI]:
 		override def read(kryo: Kryo, input: Input, tpe: Class[? <: IRI]): IRI = ???
 		override def write(kryo: Kryo, output: Output, iri: IRI): Unit =
 			val idx = if iri == null then -1 else index(iri)
 			output.writeInt(idx)
 
-	class IndexedIriReader(index: IndexedSeq[IRI]) extends Serializer[IRI]:
+	private class IndexedIriReader(index: IndexedSeq[IRI]) extends Serializer[IRI]:
 		override def write(kryo: Kryo, output: Output, iri: IRI): Unit = ???
 		override def read(kryo: Kryo, input: Input, tpe: Class[? <: IRI]): IRI =
 			val idx = input.readInt()
@@ -368,7 +368,7 @@ private object IndexSerializers:
 		override def read(kryo: Kryo, input: Input, tpe: Class[? <: T]): T = s
 	}
 
-	object GeoSerializer:
+	private object GeoSerializer:
 		def register(kryo: Kryo, objs: IndexedSeq[ObjEntry]): Unit =
 			val geos = HashMap.empty[Int, Geo[?]]
 			val ser = GeoSerializer(geos)
@@ -407,7 +407,7 @@ private object IndexSerializers:
 			regOrd(scala.math.Ordering.Float.IeeeOrdering)
 			kryo.register(classOf[scala.math.Ordering[?]], ser)
 
-	class OrderingSerializer private(ords: HashMap[Int, Ordering[?]]) extends Serializer[Ordering[?]]:
+	private class OrderingSerializer private(ords: HashMap[Int, Ordering[?]]) extends Serializer[Ordering[?]]:
 
 		override def write(kryo: Kryo, output: Output, ord: Ordering[?]): Unit =
 			kryo.writeClass(output, ord.getClass)

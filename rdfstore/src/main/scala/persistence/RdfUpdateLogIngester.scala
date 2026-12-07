@@ -10,14 +10,14 @@ import scala.util.{Try, Using}
 
 object RdfUpdateLogIngester:
 
-	val ChunkSize = 100000
+	private val ChunkSize = 100000
 
 	def ingestIntoMemory(updates: CloseableIterator[RdfUpdate], contexts: IRI*): Repository =
 		val repo = Loading.emptyInMemory
 		ingest(updates, repo, false, contexts*)
 		repo
 
-	def ingest(updates: CloseableIterator[RdfUpdate], repo: Repository, cleanFirst: Boolean, contexts: IRI*): Try[Unit] =
+	private[persistence] def ingest(updates: CloseableIterator[RdfUpdate], repo: Repository, cleanFirst: Boolean, contexts: IRI*): Try[Unit] =
 
 		def commitChunk(chunk: Seq[RdfUpdate]): Try[Unit] = repo.transact(
 			conn =>
@@ -34,7 +34,7 @@ object RdfUpdateLogIngester:
 
 	end ingest
 
-	def clean(repo: Repository, contexts: IRI*): Try[Unit] = repo
+	private def clean(repo: Repository, contexts: IRI*): Try[Unit] = repo
 		.transact(_.remove(null, null, null, contexts*))
 
 end RdfUpdateLogIngester

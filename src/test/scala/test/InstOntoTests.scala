@@ -69,4 +69,23 @@ class InstOntoTests extends AnyFunSpec{
 			assert(!query.contains("STRSTARTS(STR(?s),"))
 		}
 	}
+
+	describe("deleteIndividual"){
+
+		it("deletes an individual once and returns 1"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTest1"
+			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
+			instOnto.createIndividual(uriStr, typeUriStr).get
+			val result = instOnto.deleteIndividual(uriStr).get
+			assert(result == 1)
+			assert(!instOnto.hasIndividual(uriStr))
+		}
+		it("deletes no individual and returns 0"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTest2"
+			val result = instOnto.deleteIndividual(uriStr).get
+			assert(result == 0)
+			assert(!instOnto.hasIndividual(uriStr))
+		}
+
+	}
 }

@@ -17,6 +17,8 @@ import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
+import scala.language.unsafeNulls
+
 class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 
 	private val onto = new Onto(TestConfig.owlOnto)
@@ -26,6 +28,13 @@ class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 
 	private val classUri = new URI(TestConfig.ontUri + "Station")
 	private val encodedClassUri = URLEncoder.encode(classUri.toString, StandardCharsets.UTF_8)
+
+	private val typeUri = new URI(TestConfig.ontUri + "Person")
+	private val encodedTypeUri = URLEncoder.encode(classUri.toString, StandardCharsets.UTF_8)
+
+	private val peopleUriStr = new URI("http://meta.icos-cp.eu/resources/people/")
+	private val encodedPeopleUriStr = URLEncoder.encode(peopleUriStr.toString, StandardCharsets.UTF_8)
+
 
 	describe("MetadataEntryRouting getIndividualsSparql"):
 
@@ -43,3 +52,16 @@ class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 				.withHeaders(Host("unknown.example.org")) ~> route ~> check:
 					assert(status === StatusCodes.BadRequest)
 					assert(responseAs[String].contains("Unexpected host"))
+
+	describe("MetadataEntryRouting createIndividual"):
+
+		it("returns 200 OK if an individual was created"):
+			val encodedUriStr = encodedPeopleUriStr+"createTest" // requires unsafeNulls
+			Post(s"/createIndividual?uri=$encodedUriStr&typeUri=$encodedTypeUri") ~> route ~> check:
+				assert(status === StatusCodes.OK)
+				assert(responseAs[String].contains(encodedUriStr))
+		
+		it("returns 400 Bad Request if no 'uri' and 'typeUri' parameters were provided"):
+			Post(s"/createIndividual") ~> route ~> check:
+				assert(status === StatusCodes.BadRequest)
+				assert(responseAs[String].contains("Please provide 'uri' and 'typeUri' URL parameters"))

@@ -70,6 +70,8 @@ class InstOntoTests extends AnyFunSpec{
 		}
 	}
 
+	val metaResourcesPeopleStr = "http://meta.icos-cp.eu/resources/people/"
+
 	describe("toAsciiEquivalent") {
 
 		it("normalizes strings without special characters"){
@@ -85,8 +87,8 @@ class InstOntoTests extends AnyFunSpec{
 			assert(toAsciiEquivalent("å_ö_é_ñ_æ_ø").equals("a_o_e_n_ae_o"))
 		}
 		it("leaves percent-encoded strings unchanged"){
-			val encoded = "http://meta.icos-cp.eu/resources/people/J%C3%B6rg%20M%C3%BCller"
-			assert(toAsciiEquivalent(encoded) == encoded)
+			val uriStr = metaResourcesPeopleStr+"J%C3%B6rg%20M%C3%BCller"
+			assert(toAsciiEquivalent(uriStr) == uriStr)
 		}
 
 	}
@@ -94,58 +96,57 @@ class InstOntoTests extends AnyFunSpec{
 	describe("isUriFree") {
 
 		it("accepts an individual that contains accented characters and spaces"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/tést æç1"
+			val uriStr = metaResourcesPeopleStr+"tést æç1"
 			assert(instOnto.isUriFree(uriStr))
 		}
 		it("doesnt accept an individual that contains cyrillic characters"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/Привет мир"
+			val uriStr = metaResourcesPeopleStr+"Привет мир"
 			assert(!instOnto.isUriFree(uriStr))
 		}
 		it("doesnt accept an individual that contains chinese characters"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/你好世界"
+			val uriStr = metaResourcesPeopleStr+"你好世界"
 			assert(!instOnto.isUriFree(uriStr))
 		}
 
 	}
 	
 	describe("createIndividual") {
+		
+		val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
 
 		it("correctly creates an individual without the accented characters and spaces"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/tést æç2"
-			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			instOnto.createIndividual(uriStr, typeUriStr).get
-			assert(instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/test_aec2"))
-			assert(instOnto.hasIndividual("http://meta.icos-cp.eu/resources/people/tést æç2"))
+			val uriStr = metaResourcesPeopleStr+"tést æç2"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"test_aec2")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"test_aec2"))
 		}
 		it("correctly creates 'Strasse' individual"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/Straße"
-			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			val result = instOnto.createIndividual(uriStr, typeUriStr).get
-			assert(result == "http://meta.icos-cp.eu/resources/people/Strasse")
+			val uriStr = metaResourcesPeopleStr+"Straße"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Strasse")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Strasse"))
 		}
 		it("correctly creates 'Thordis_Gudmundsdottir' individual"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/Þórdís Guðmundsdóttir"
-			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			val result = instOnto.createIndividual(uriStr, typeUriStr).get
-			assert(result == "http://meta.icos-cp.eu/resources/people/Thordis_Gudmundsdottir")
+			val uriStr = metaResourcesPeopleStr+"Þórdís Guðmundsdóttir"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Thordis_Gudmundsdottir")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Thordis_Gudmundsdottir"))
 		}
 		it("correctly creates 'Aegir' individual"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/Ægir"
-			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			val result = instOnto.createIndividual(uriStr, typeUriStr).get
-			assert(result == "http://meta.icos-cp.eu/resources/people/Aegir")
+			val uriStr = metaResourcesPeopleStr+"Ægir"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Aegir")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Aegir"))
 		}
 		it("doesnt create an individual that contains unrecognized cyrillic characters"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/Привет мир"
-			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			val result = instOnto.createIndividual(uriStr, typeUriStr)
-			assert(result.isFailure)
+			val uriStr = metaResourcesPeopleStr+"Привет мир"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
+			assert(!instOnto.hasIndividual(uriStr))
 		}
 		it("doesnt create an individual that contains unrecognized chinese characters"){
-			val uriStr = "http://meta.icos-cp.eu/resources/people/你好世界"
-			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
-			val result = instOnto.createIndividual(uriStr, typeUriStr)
-			assert(result.isFailure)
+			val uriStr = metaResourcesPeopleStr+"你好世界"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
+			assert(!instOnto.hasIndividual(uriStr))
 		}
 
 	}

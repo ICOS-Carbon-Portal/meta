@@ -130,7 +130,7 @@ module.exports = function(Backend, selectTypeAction, selectIndividAction, select
 				
 			}
 			Backend.deleteIndividual(indUri).then(
-				removeFromList(),
+				removeFromList,
 				function(err){
 					if(err && err.status === 404) removeFromList();
 					else console.log(err);

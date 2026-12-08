@@ -180,7 +180,7 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 
 	def deleteIndividual(uriStr: String): Try[Int] =
 		val uri = factory.createIRI(uriStr)
-		val toRemove = instServer.access:
+		val toRemove = instServer.writeContextsView.access:
 			getStatements(uri) ++ getStatements(null, null, uri)
 		instServer.removeAll(toRemove).flatMap(_ =>
 			Success(toRemove.length)

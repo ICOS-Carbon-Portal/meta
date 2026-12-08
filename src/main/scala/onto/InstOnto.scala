@@ -220,7 +220,7 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 	def createIndividual(uriStr: String, typeUriStr: String): Try[String] =
 		validateNewUri(uriStr).flatMap: normalized =>
 			Try{
-				val uri = factory.createIRI(toAsciiEquivalent(uriStr.replace(" ", "_")))
+				val uri = factory.createIRI(normalized)
 				val typeUri = factory.createIRI(typeUriStr)
 				instServer.addInstance(uri, typeUri)
 			}.flatten.map(_ => normalized)

@@ -182,7 +182,7 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 		val uri = factory.createIRI(uriStr)
 		val toRemove = instServer.writeContextsView.access:
 			getStatements(uri) ++ getStatements(null, null, uri)
-		instServer.removeAll(toRemove).flatMap(_ =>
+		instServer.writeContextsView.removeAll(toRemove).flatMap(_ =>
 			Success(toRemove.length)
 		)
 

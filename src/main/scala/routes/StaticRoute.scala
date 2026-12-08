@@ -3,6 +3,7 @@ package se.lu.nateko.cp.meta.routes
 import scala.language.unsafeNulls
 
 import akka.http.scaladsl.model.*
+import akka.http.scaladsl.model.headers.{CacheDirectives, `Cache-Control`}
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
 import eu.icoscp.envri.Envri
@@ -46,7 +47,9 @@ object StaticRoute {
 						toExclude.contains(licUri)
 					}
 					val jsVersion = if devVersion then resourceVersion(devJsName) else optJsVersion
-					complete(views.html.UploadGuiPage(devVersion, jsVersion, licences)(envri, envriConfigs(envri)))
+					// Revalidate the page so it never points at an outdated script URL
+					respondWithHeader(`Cache-Control`(CacheDirectives.`no-cache`)):
+						complete(views.html.UploadGuiPage(devVersion, jsVersion, licences)(envri, envriConfigs(envri)))
 				} ~
 				path(Segment){getFromResource}
 			}

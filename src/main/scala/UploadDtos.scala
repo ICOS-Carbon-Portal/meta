@@ -59,7 +59,7 @@ case class StaticCollectionDto(
 	description: Option[String],
 	isNextVersionOf: OptionalOneOrSeq[Sha256Sum],
 	preExistingDoi: Option[Doi],
-	documentation: Option[Sha256Sum],
+	documentation: OptionalOneOrSeq[Sha256Sum],
 	coverage: Option[GeoCoverage]
 ) extends UploadDto
 

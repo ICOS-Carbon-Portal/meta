@@ -223,7 +223,7 @@ lazy val meta = (project in file("."))
 		).value,
 		cpDeployPlaybook := "core.yml",
 		cpDeployPermittedInventories := Some(Seq("test-fs4")),
-		cpDeployInfraBranch := "valter/meta-split-rdfstore",
+		cpDeployInfraBranch := "master",
 
 		assembly / fullClasspath := {
 			val cp = (assembly / fullClasspath).value

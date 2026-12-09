@@ -92,7 +92,7 @@ class StatementsProducerTests extends AnyFunSpec{
 			val coll = vocab.getCollection(hash)
 			val member = java.net.URI(vocab.getStaticObject(other).stringValue)
 			val dto = se.lu.nateko.cp.meta.StaticCollectionDto("test", Seq(member), "Collection", Some("Description"),
-				Some(Left(previous)), None, Some(other), None)
+				Some(Left(previous)), None, Some(Left(other)), None)
 			val statements = StatementsProducer(vocab, meta).getCollStatements(dto, coll, organization)
 			val expected = fixture("statements", "collection")
 			assert(statements.toSet == expected)

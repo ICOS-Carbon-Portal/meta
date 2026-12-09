@@ -43,7 +43,7 @@ final case class StaticCollection(
 	parentCollections: Seq[UriResource],
 	doi: Option[String],
 	coverage: Option[GeoFeature],
-	documentation: Option[PlainStaticObject],
+	documentation: OptionalOneOrSeq[PlainStaticObject],
 	references: References
 ) extends DataItemCollection with CitableItem:
 	type M = PlainStaticItem

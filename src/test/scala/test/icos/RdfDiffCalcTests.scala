@@ -10,12 +10,13 @@ import se.lu.nateko.cp.meta.api.{RdfLens, UriId}
 import se.lu.nateko.cp.meta.core.data.*
 import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, Rdf4jInstanceServer}
 import se.lu.nateko.cp.meta.metaflow.*
-import se.lu.nateko.cp.meta.metaflow.icos.{ATC, ETC, AtcConf, EtcConf}
+import se.lu.nateko.cp.meta.metaflow.icos.{ATC, ETC, OTC, AtcConf, EtcConf, OtcConf}
 import se.lu.nateko.cp.meta.services.upload.DobjMetaReader
 import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab}
-import se.lu.nateko.cp.meta.utils.rdf4j.{Loading, toRdf}
+import se.lu.nateko.cp.meta.utils.rdf4j.{Loading, toJava, toRdf}
 
 import java.net.URI
+import java.time.LocalDate
 
 import se.lu.nateko.cp.meta.core.data.Network
 import se.lu.nateko.cp.meta.core.tests.TestFactory.make
@@ -300,6 +301,70 @@ class RdfDiffCalcTests extends AnyFunSpec with GivenWhenThen:
 			val diff = testState.calc.calcDiff(snapshot)
 			assert(diff.errors.isEmpty)
 			assert(diff.result.get.isEmpty)
+		}
+	}
+
+	describe("OTC station events") {
+		type O = OTC.type
+		val testState: TestState = init(Nil, _ => Nil)
+		val vocab = new CpVocab(testState.tcServer.factory)
+
+		def event(id: String, descr: String, start: Option[String], stop: Option[String]) = StationEvent(
+			self = UriResource(vocab.getStationEvent(UriId(id))(using Envri.ICOS).toJava, None, Nil),
+			description = descr,
+			start = start.map(LocalDate.parse),
+			stop = stop.map(LocalDate.parse)
+		)
+		val dryDock = event("OTC_ev1", "Dry dock", Some("2022-01-10"), Some("2022-02-20"))
+		val equilibrator = event("OTC_ev2", "Equilibrator replaced", Some("2021-05-01"), None)
+
+		def otcStation(events: Seq[StationEvent]) = TcStation[O](
+			cpId = UriId("OS_SHIP"),
+			tcId = OtcConf.makeId("SHIP"),
+			core = airCpStation.core.copy(
+				id = "SHIP",
+				specificInfo = OtcStationSpecifics(None, None, None, false, None, None, Nil, events)
+			),
+			responsibleOrg = None,
+			funding = Nil,
+			networks = Nil
+		)
+		def snapshot(events: StationEvent*) =
+			new TcState[O](stations = Seq(otcStation(events)), networks = Nil, roles = Nil, instruments = Nil)
+
+		def apply(snap: TcState[O]): Unit =
+			testState.tcServer.applyAll(testState.calc.calcDiff(snap).result.get)()
+
+		def readEvents: Seq[StationEvent] =
+			val Seq(st) = testState.reader.getCurrentState[O].result.get.stations
+			st.core.specificInfo match
+				case otc: OtcStationSpecifics => otc.events
+				case other => fail(s"Expected OTC station specifics, got $other")
+
+		apply(snapshot(dryDock, equilibrator))
+
+		it("are read back, sorted by start date") {
+			assert(readEvents === Seq(equilibrator, dryDock))
+		}
+
+		it("are unaffected by an unchanged snapshot") {
+			val diff = testState.calc.calcDiff(snapshot(dryDock, equilibrator))
+			assert(diff.errors.isEmpty)
+			assert(diff.result.get.isEmpty)
+		}
+
+		it("are updated and removed together with the station") {
+			apply(snapshot(dryDock.copy(stop = None)))
+			assert(readEvents === Seq(dryDock.copy(stop = None)))
+			val leftovers = testState.tcServer.getStatements(Some(equilibrator.self.uri.toRdf(using testState.tcServer.factory)), None, None)
+			try assert(!leftovers.hasNext) finally leftovers.close()
+		}
+
+		it("are all removed when the TC has no events any more") {
+			apply(snapshot())
+			assert(readEvents.isEmpty)
+			val leftovers = testState.tcServer.getStatements(None, Some(testState.maker.meta.hasStationEvent), None)
+			try assert(!leftovers.hasNext) finally leftovers.close()
 		}
 	}
 

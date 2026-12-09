@@ -7,14 +7,17 @@ import org.eclipse.rdf4j.model.impl.SimpleValueFactory
 import org.eclipse.rdf4j.repository.Repository
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funspec.AnyFunSpec
+import eu.icoscp.envri.Envri
 import se.lu.nateko.cp.meta.api.UriId
+import se.lu.nateko.cp.meta.core.data.{EnvriConfig, EnvriConfigs, OtcStationSpecifics, StationEvent}
 import se.lu.nateko.cp.meta.instanceserver.{Rdf4jInstanceServer, WriteNotifyingInstanceServer}
 import se.lu.nateko.cp.meta.metaflow.{TcInstrument, TcState}
 import se.lu.nateko.cp.meta.metaflow.icos.{OTC, OtcMetaSource}
-import se.lu.nateko.cp.meta.services.{CpmetaVocab, Rdf4jSparqlRunner}
+import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab, Rdf4jSparqlRunner}
 import se.lu.nateko.cp.meta.test.services.linkeddata.Fixture
 
-import java.time.Instant
+import java.net.URI
+import java.time.{Instant, LocalDate}
 
 class OtcMetaSourceTests extends AnyFunSpec with BeforeAndAfterAll {
 
@@ -25,7 +28,11 @@ class OtcMetaSourceTests extends AnyFunSpec with BeforeAndAfterAll {
 
 	private val ctxt = SimpleValueFactory.getInstance().createIRI(otcResBase)
 	private val server = new WriteNotifyingInstanceServer(new Rdf4jInstanceServer(repo, ctxt))
-	private val source = new OtcMetaSource(server, Rdf4jSparqlRunner(repo), NoLogging)
+	private given EnvriConfigs = Map(
+		Envri.ICOS -> EnvriConfig(null, null, null, null, new URI("http://meta.icos-cp.eu/"), null)
+	)
+	private val vocab = new CpVocab(server.factory)
+	private val source = new OtcMetaSource(server, Rdf4jSparqlRunner(repo), vocab, NoLogging)
 
 	private lazy val validated = source.readState
 	private lazy val state: TcState[OTC.type] = validated.result.getOrElse(
@@ -50,6 +57,33 @@ class OtcMetaSourceTests extends AnyFunSpec with BeforeAndAfterAll {
 		it("keeps the OTC IRI local name as the TC id"){
 			val ids = state.stations.map(s => s.core.id -> s.tcId.id).toMap
 			assert(ids("OS-B") === "StB")
+		}
+
+		describe("station events"){
+			def events(stationId: String): Seq[StationEvent] =
+				state.stations.find(_.core.id == stationId).get.core.specificInfo match
+					case otc: OtcStationSpecifics => otc.events
+					case other => fail(s"Expected OTC station specifics, got $other")
+
+			it("are attached to their station, sorted by start date"){
+				assert(events("XX-SOOP-A").map(_.description) === Seq("Equilibrator replaced", "Dry dock"))
+			}
+
+			it("carry their dates"){
+				val Seq(first, second) = events("XX-SOOP-A")
+				assert(first.start === Some(LocalDate.parse("2021-05-01")))
+				assert(first.stop === None)
+				assert(second.start === Some(LocalDate.parse("2022-01-10")))
+				assert(second.stop === Some(LocalDate.parse("2022-02-20")))
+			}
+
+			it("get an OTC-scoped ICOS station event IRI"){
+				assert(events("XX-SOOP-A").head.self.uri === new URI("http://meta.icos-cp.eu/resources/stationevents/OTC_evA1"))
+			}
+
+			it("are empty for stations without events"){
+				assert(events("OS-B").isEmpty)
+			}
 		}
 	}
 

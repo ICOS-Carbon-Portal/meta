@@ -179,7 +179,10 @@ trait DobjMetaReader(val vocab: CpVocab) extends CpmetaReader:
 			yield
 				AtcStationSpecifics(spec, wigosId)
 		else if types.contains(metaVocab.oceStationClass) then
-			getBasicIcosSpecifics(stat, vocab.otc)
+			for
+				spec <- getBasicIcosSpecifics(stat, vocab.otc)
+				events <- getStationEvents(stat)
+			yield spec.copy(events = events)
 		else if types.contains(metaVocab.cityStationClass) then
 			for
 				timeZoneOffset <- getOptionalInt(stat, metaVocab.hasTimeZoneOffset)
@@ -191,7 +194,18 @@ trait DobjMetaReader(val vocab: CpVocab) extends CpmetaReader:
 		else Validated.ok(NoStationSpecifics)
 	end getStationSpecifics
 
-	private def getBasicIcosSpecifics(stat: IRI, thematicCenter: IRI)(using DocConn): Validated[IcosStationSpecifics] =
+	private def getStationEvents(stat: IRI)(using MetaConn): Validated[Seq[StationEvent]] =
+		Validated.sequence:
+			getUriValues(stat, metaVocab.hasStationEvent).map: eventUri =>
+				for
+					self        <- getLabeledResource(eventUri)
+					description <- getSingleString(eventUri, metaVocab.hasEventDescription)
+					start       <- getOptionalLocalDate(eventUri, metaVocab.hasStartDate)
+					stop        <- getOptionalLocalDate(eventUri, metaVocab.hasEndDate)
+				yield StationEvent(self, description, start, stop)
+		.map(_.sortBy(ev => (ev.start.map(_.toEpochDay), ev.description)))
+
+	private def getBasicIcosSpecifics(stat: IRI, thematicCenter: IRI)(using DocConn): Validated[OtcStationSpecifics] =
 		for
 			lblDate <- getLabelingDate(stat)
 			themeUri <- getOptionalUri(thematicCenter, metaVocab.hasDataTheme)

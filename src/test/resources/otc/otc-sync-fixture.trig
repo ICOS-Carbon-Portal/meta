@@ -21,6 +21,12 @@ r: {
 	r:pdA a otc:PlatformDeployment ; otc:ofPlatform r:ShipA ; otc:toStation r:StA ;
 		otc:hasStartTime "2019-01-01"^^xsd:date .
 
+	# station events (deliberately out of chronological order)
+	r:evA2 a otc:StationEvent ; otc:ofStation r:StA ; otc:hasEventDescription "Dry dock" ;
+		otc:hasStartTime "2022-01-10"^^xsd:date ; otc:hasEndTime "2022-02-20"^^xsd:date .
+	r:evA1 a otc:StationEvent ; otc:ofStation r:StA ; otc:hasEventDescription "Equilibrator replaced" ;
+		otc:hasStartTime "2021-05-01"^^xsd:date .
+
 	# only an alternative (OceanSITES) station ID
 	r:StB a otc:Station ; otc:hasName "Station B" ; otc:OceanSITES_ID "OS-B" .
 	r:BuoyB a otc:Mooring ; otc:hasName "Mooring B" .

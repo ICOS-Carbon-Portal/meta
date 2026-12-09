@@ -15,16 +15,18 @@ import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab, MetadataException}
 import se.lu.nateko.cp.meta.utils.Validated
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
-import java.time.Instant
+import eu.icoscp.envri.Envri
+import java.time.{Instant, LocalDate}
 
 class OtcMetaSource(
-	server: WriteNotifyingInstanceServer, sparql: SparqlRunner, val log: LoggingAdapter
+	server: WriteNotifyingInstanceServer, sparql: SparqlRunner, vocab: CpVocab, val log: LoggingAdapter
 ) extends TriggeredMetaSource[OTC.type] {
 
 	private type O = OTC.type
 	private type OtcId = TcId[O]
 	private type OrgMap = Map[IRI, TcPlainOrg[O]]
 	private val otcVocab = new OtcMetaVocab(server.factory)
+	private given Envri = Envri.ICOS
 
 	override def registerListener(actor: ActorRef): Unit = {
 		server.setSubscriber(() => actor ! 1)
@@ -34,7 +36,8 @@ class OtcMetaSource(
 		comms <- getComments;
 		people <- getPeople;
 		otherOrgs <- getCompsAndInsts;
-		stations <- getStations(otherOrgs, comms);
+		events <- getStationEvents;
+		stations <- getStations(otherOrgs, comms, events);
 		orgs = stations ++ otherOrgs;
 		membs <- getMemberships(orgs, people);
 		sensorLookup <- getSensorDeployment;
@@ -42,7 +45,9 @@ class OtcMetaSource(
 		instruments <- getInstruments(orgs, sensorLookup, instrumentDeployments)
 	) yield new TcState(stations.values.toSeq, Nil, membs, instruments)
 
-	private def getStations(orgs: OrgMap, comments: Map[IRI, Seq[String]]): Validated[Map[IRI, TcStation[O]]] = {
+	private def getStations(
+		orgs: OrgMap, comments: Map[IRI, Seq[String]], events: Map[IRI, Seq[StationEvent]]
+	): Validated[Map[IRI, TcStation[O]]] = {
 		val q = """
 			|prefix otc: <http://meta.icos-cp.eu/ontologies/otcmeta/>
 			|select *
@@ -132,7 +137,8 @@ class OtcMetaSource(
 							discontinued = false,
 							operationalPeriod = operationalPeriod,
 							timeZoneOffset = None,
-							documentation = Seq.empty
+							documentation = Seq.empty,
+							events = events.getOrElse(stUri, Nil)
 						),
 						funding = None,
 						networks = Nil
@@ -143,6 +149,29 @@ class OtcMetaSource(
 				)
 			}
 		}.map(_.toMap)
+	}
+
+	private def getStationEvents: Validated[Map[IRI, Seq[StationEvent]]] = {
+		val q = """prefix otc: <http://meta.icos-cp.eu/ontologies/otcmeta/>
+		|select ?event ?st ?descr ?start ?end where{
+		|	?event a otc:StationEvent ; otc:ofStation ?st ; otc:hasEventDescription ?descr .
+		|	optional{ ?event otc:hasStartTime ?start }
+		|	optional{ ?event otc:hasEndTime ?end }
+		|}""".stripMargin
+
+		getLookupV(q, "event"){(b, tcId) =>
+			for
+				st <- qresValueReq(b, "st").flatMap(ensureIriValue);
+				descr <- qresValueReq(b, "descr").map(_.stringValue.trim)
+			yield st -> StationEvent(
+				self = UriResource(vocab.getStationEvent(TcConf.tcScopedId[O](UriId(tcId.id))).toJava, None, Nil),
+				description = descr,
+				start = parseLocalDate(b.getValue("start")),
+				stop = parseLocalDate(b.getValue("end"))
+			)
+		}.map(_.map(_._2).groupMap(_._1)(_._2).view.mapValues(
+			_.sortBy(ev => (ev.start.map(_.toEpochDay), ev.description))
+		).toMap)
 	}
 
 	private def getCompsAndInsts: Validated[Map[IRI, TcGenericOrg[O]]] = {
@@ -354,6 +383,12 @@ class OtcMetaSource(
 				.collect{case iri: IRI => instrId -> TcConf.tcScopedId[O](UriId(iri))}
 				.require(s"sensor not found for instrument $instrId")
 		}.map(_.groupMap(_._2._1)(_._2._2))
+	}
+
+	private def parseLocalDate(v: Value): Option[LocalDate] = v match {
+		case lit: Literal if lit.getDatatype == XSD.DATE =>
+			scala.util.Try(LocalDate.parse(lit.stringValue.take(10))).toOption
+		case _ => None
 	}
 
 	private def parseDate(v: Value): Option[Instant] = v match {

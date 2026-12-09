@@ -13,6 +13,7 @@ import se.lu.nateko.cp.meta.core.data.{
 	EtcStationSpecifics,
 	AtcStationSpecifics,
 	OtcStationSpecifics,
+	StationEvent,
 	IcosStationSpecifics,
 	IcosCitiesStationSpecifics,
 	SitesStationSpecifics,
@@ -239,6 +240,10 @@ class RdfMaker(vocab: CpVocab, val meta: CpmetaVocab)(using Envri) {
 			otc.operationalPeriod.toSeq.map{period =>
 				(iri, meta.hasOperationalPeriod, vocab.lit(period))
 			} ++
+			otc.events.flatMap{event =>
+				(iri, meta.hasStationEvent, event.self.uri.toRdf) +:
+				stationEventTriples(event)
+			} ++
 			plainIcosStationSpecTriples(iri, otc)
 		case cities: IcosCitiesStationSpecifics =>
 			(iri, meta.belongsToNetwork, vocab.lit(cities.network.toString)) +:
@@ -246,6 +251,18 @@ class RdfMaker(vocab: CpVocab, val meta: CpmetaVocab)(using Envri) {
 				(iri, meta.hasTimeZoneOffset, vocab.lit(tzoff))
 		case other: (SitesStationSpecifics | NoStationSpecifics.type) => Seq.empty
 	}
+
+	private def stationEventTriples(event: StationEvent): Seq[Triple] =
+		val iri: IRI = event.self.uri.toRdf
+		(iri, RDF.TYPE, meta.stationEventClass) +:
+		(iri, meta.hasEventDescription, vocab.lit(event.description)) +:
+		event.start.map{start =>
+			(iri, meta.hasStartDate, vocab.lit(start))
+		} ++:
+		event.stop.map{stop =>
+			(iri, meta.hasEndDate, vocab.lit(stop))
+		} ++:
+		uriResourceTriples(iri, event.self)
 
 	private def getInstrDeploymentTriples[T <: TC](depl: InstrumentDeployment[T], deplIri: IRI): Seq[Triple] = {
 		val stationIri: IRI = vocab.getStation(depl.stationUriId)

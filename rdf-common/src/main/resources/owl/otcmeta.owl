@@ -158,6 +158,7 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/hasOwner -->
 
     <owl:ObjectProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/hasOwner">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
         <rdfs:domain>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">
@@ -355,7 +356,8 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/EDIOS_ID -->
 
     <owl:DatatypeProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/EDIOS_ID">
-        <rdfs:subPropertyOf rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/hasStationId"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Station"/>
         <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
         <rdfs:comment>European Directory of the Initial Ocean-Observing Systems (EDIOS) ID  https://www.seadatanet.org/Metadata/EDIOS-Observing-systems</rdfs:comment>
         <rdfs:label>EDIOS ID</rdfs:label>
@@ -388,7 +390,8 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/OceanSITES_ID -->
 
     <owl:DatatypeProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/OceanSITES_ID">
-        <rdfs:subPropertyOf rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/hasStationId"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Station"/>
         <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
         <rdfs:label>OceanSITES ID</rdfs:label>
     </owl:DatatypeProperty>
@@ -409,7 +412,8 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/WIGOS_ID -->
 
     <owl:DatatypeProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/WIGOS_ID">
-        <rdfs:subPropertyOf rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/hasStationId"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://meta.icos-cp.eu/ontologies/otcmeta/Station"/>
         <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
         <rdfs:label>WIGOS ID</rdfs:label>
     </owl:DatatypeProperty>
@@ -1000,6 +1004,7 @@
     <!-- http://meta.icos-cp.eu/ontologies/otcmeta/hasSerialNumber -->
 
     <owl:DatatypeProperty rdf:about="http://meta.icos-cp.eu/ontologies/otcmeta/hasSerialNumber">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
         <rdfs:domain>
             <owl:Class>
                 <owl:unionOf rdf:parseType="Collection">

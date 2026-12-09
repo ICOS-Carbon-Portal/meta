@@ -60,8 +60,8 @@ private class ScopedValidator(vocab: CpVocab, val metaVocab: CpmetaVocab) extend
 			else userFail(s"Unknown licence $licUri")
 		}
 
-	def validateDocumentation(meta: DataObjectDto)(using Envri, DocConn): Try[NotUsed] =
-		val notDocObjects = documentationOf(meta).filterNot: hash =>
+	def validateDocumentation(docs: Seq[Sha256Sum])(using Envri, DocConn): Try[NotUsed] =
+		val notDocObjects = docs.filterNot: hash =>
 			resourceHasType(vocab.getStaticObject(hash), metaVocab.docObjectClass)
 		if notDocObjects.isEmpty then ok
 		else userFail(
@@ -69,7 +69,7 @@ private class ScopedValidator(vocab: CpVocab, val metaVocab: CpmetaVocab) extend
 			"Documentation must refer to previously uploaded document objects."
 		)
 	
-	private def documentationOf(meta: DataObjectDto): Seq[Sha256Sum] =
+	def documentationOf(meta: DataObjectDto): Seq[Sha256Sum] =
 		meta.specificInfo.fold(
 			spatioTemporal => spatioTemporal.production.documentation.flattenToSeq,
 			stationTimeSeries => stationTimeSeries.production.flatMap(_.documentation).flattenToSeq

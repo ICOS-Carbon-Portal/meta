@@ -94,12 +94,13 @@ class ScopedValidatorTests extends AnyFunSpec{
 			val validator = ScopedValidator(vocab, meta)
 			loadFixture("validation", "documentation")
 			accessGlobal{
-				assert(validator.validateDocumentation(dataObject).isSuccess)
-				assert(validator.validateDocumentation(toDobjDto(None)).isSuccess)
-				assert(validator.validateDocumentation(toDobjDto(Some(Left(previous)))).isSuccess)
-				assertUserError(validator.validateDocumentation(toDobjDto(Some(Right(Seq(previous, other))))),
+				def validate(dto: DataObjectDto) = validator.validateDocumentation(validator.documentationOf(dto))
+				assert(validate(dataObject).isSuccess)
+				assert(validate(toDobjDto(None)).isSuccess)
+				assert(validate(toDobjDto(Some(Left(previous)))).isSuccess)
+				assertUserError(validate(toDobjDto(Some(Right(Seq(previous, other))))),
 					s"Resources passed as document(s) are not document objects: ${other.id}")
-				assertUserError(validator.validateDocumentation(toDobjDto(Some(Left(hash)))),
+				assertUserError(validate(toDobjDto(Some(Left(hash)))),
 					s"Resources passed as document(s) are not document objects: ${hash.id}")
 			}
 		}

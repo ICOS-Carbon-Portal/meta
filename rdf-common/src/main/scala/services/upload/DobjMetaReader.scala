@@ -223,7 +223,8 @@ trait DobjMetaReader(val vocab: CpVocab) extends CpmetaReader:
 				discontinued = discontOpt.getOrElse(false),
 				operationalPeriod = operationalPeriod,
 				timeZoneOffset = timeZoneOffset,
-				documentation = documentation
+				documentation = documentation,
+				events = Nil
 			)
 
 	private def getLabelingDate(stat: IRI)(using conn: TriplestoreConnection): Validated[Option[LocalDate]] =

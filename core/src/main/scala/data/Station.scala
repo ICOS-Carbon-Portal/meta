@@ -114,7 +114,7 @@ case class OtcStationSpecifics(
 	operationalPeriod: Option[String],
 	timeZoneOffset: Option[Int],
 	documentation: Seq[PlainStaticObject],
-	events: Seq[StationEvent] = Nil
+	events: Seq[StationEvent]
 ) extends IcosStationSpecifics
 
 case class StationEvent(

@@ -20,7 +20,7 @@ class InstOntoTests extends AnyFunSpec{
 
 	describe("getIndividual"){
 
-		it("correctly constructs display name for Membership individual"){
+		it("constructs display name for Membership individual"){
 			val uri = new URI(TestConfig.instOntUri + "atcDirector")
 			val indInfo = instOnto.getIndividual(uri)
 			
@@ -99,11 +99,11 @@ class InstOntoTests extends AnyFunSpec{
 			val uriStr = metaResourcesPeopleStr+"tést æç1"
 			assert(instOnto.isUriFree(uriStr))
 		}
-		it("doesnt accept an individual that contains cyrillic characters"){
+		it("does not accept an individual that contains cyrillic characters"){
 			val uriStr = metaResourcesPeopleStr+"Привет мир"
 			assert(!instOnto.isUriFree(uriStr))
 		}
-		it("doesnt accept an individual that contains chinese characters"){
+		it("does not accept an individual that contains chinese characters"){
 			val uriStr = metaResourcesPeopleStr+"你好世界"
 			assert(!instOnto.isUriFree(uriStr))
 		}
@@ -114,36 +114,36 @@ class InstOntoTests extends AnyFunSpec{
 		
 		val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
 
-		it("correctly creates an individual without the accented characters and spaces"){
+		it("creates an individual without the accented characters and spaces"){
 			val uriStr = metaResourcesPeopleStr+"tést æç2"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"test_aec2")
 			assert(instOnto.hasIndividual(uriStr))
 			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"test_aec2"))
 		}
-		it("correctly creates 'Strasse' individual"){
+		it("creates 'Strasse' individual"){
 			val uriStr = metaResourcesPeopleStr+"Straße"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Strasse")
 			assert(instOnto.hasIndividual(uriStr))
 			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Strasse"))
 		}
-		it("correctly creates 'Thordis_Gudmundsdottir' individual"){
+		it("creates 'Thordis_Gudmundsdottir' individual"){
 			val uriStr = metaResourcesPeopleStr+"Þórdís Guðmundsdóttir"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Thordis_Gudmundsdottir")
 			assert(instOnto.hasIndividual(uriStr))
 			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Thordis_Gudmundsdottir"))
 		}
-		it("correctly creates 'Aegir' individual"){
+		it("creates 'Aegir' individual"){
 			val uriStr = metaResourcesPeopleStr+"Ægir"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Aegir")
 			assert(instOnto.hasIndividual(uriStr))
 			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Aegir"))
 		}
-		it("doesnt create an individual that contains unrecognized cyrillic characters"){
+		it("does not create an individual that contains unrecognized cyrillic characters"){
 			val uriStr = metaResourcesPeopleStr+"Привет мир"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
 			assert(!instOnto.hasIndividual(uriStr))
 		}
-		it("doesnt create an individual that contains unrecognized chinese characters"){
+		it("does not create an individual that contains unrecognized chinese characters"){
 			val uriStr = metaResourcesPeopleStr+"你好世界"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
 			assert(!instOnto.hasIndividual(uriStr))

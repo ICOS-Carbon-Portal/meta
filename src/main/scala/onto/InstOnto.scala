@@ -14,7 +14,7 @@ import java.net.URI
 import java.text.Normalizer
 import scala.collection.mutable
 import scala.util.control.NoStackTrace
-import scala.util.{Failure, Try}
+import scala.util.{Success, Failure, Try}
 
 import StatementSource.{getPropValueHolders, getStatements, getTypes}
 
@@ -207,13 +207,13 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 	def hasIndividual(uriStr: String): Boolean = instServer.access: conn ?=>
 		conn.hasStatement(factory.createIRI(normalizeUri(uriStr)), RDF.TYPE, null)
 
-	def validateNewUri(uriStr: String): Try[String] =
+	private def validateNewUri(uriStr: String): Try[String] =
 		val normalized = normalizeUri(uriStr)
 		if normalized.length < uriStr.length then
 			Failure(new Exception("Some unrecognized characters are dropped after normalization") with NoStackTrace)
 		else if hasIndividual(uriStr) then
 			Failure(new Exception("Individual already exists!") with NoStackTrace)
-		else scala.util.Success(normalized)
+		else Success(normalized)
 
 	def isUriFree(uriStr: String): Boolean = validateNewUri(uriStr).isSuccess
 

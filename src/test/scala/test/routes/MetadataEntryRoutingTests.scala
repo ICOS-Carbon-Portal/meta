@@ -53,9 +53,9 @@ class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 			val uriStr = "http://meta.icos-cp.eu/resources/people/createTest"
 			Post(s"/createIndividual?uri=$uriStr&typeUri=$encodedTypeUri") ~> route ~> check:
 				assert(status === StatusCodes.OK)
-				assert(responseAs[String].contains(uriStr))
+				assert(responseAs[String].equals(uriStr))
 		
 		it("returns 400 Bad Request if no 'uri' and 'typeUri' parameters were provided"):
 			Post(s"/createIndividual") ~> route ~> check:
 				assert(status === StatusCodes.BadRequest)
-				assert(responseAs[String].contains("Please provide 'uri' and 'typeUri' URL parameters"))
+				assert(responseAs[String].equals("Please provide 'uri' and 'typeUri' URL parameters"))

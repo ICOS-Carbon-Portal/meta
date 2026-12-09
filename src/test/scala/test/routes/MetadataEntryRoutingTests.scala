@@ -28,7 +28,7 @@ class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 	private val encodedClassUri = URLEncoder.encode(classUri.toString, StandardCharsets.UTF_8)
 
 	private val typeUri = new URI(TestConfig.ontUri + "Person")
-	private val encodedTypeUri = URLEncoder.encode(classUri.toString, StandardCharsets.UTF_8)
+	private val encodedTypeUri = URLEncoder.encode(typeUri.toString, StandardCharsets.UTF_8)
 
 	describe("MetadataEntryRouting getIndividualsSparql"):
 
@@ -62,7 +62,8 @@ class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 
 		it("returns 200 OK if an individual was deleted"):
 			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTest4"
-			Post(s"/createIndividual?uri=$uriStr&typeUri=$encodedTypeUri") ~> route ~> check
+			Post(s"/createIndividual?uri=$uriStr&typeUri=$encodedTypeUri") ~> route ~> check:
+				assert(status === StatusCodes.OK)
 			Post(s"/deleteIndividual?uri=$uriStr") ~> route ~> check:
 				assert(status === StatusCodes.OK)
 				assert(responseAs[String].contains("Deleted 1 statement(s)"))

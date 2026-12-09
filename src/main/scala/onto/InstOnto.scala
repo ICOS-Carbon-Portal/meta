@@ -13,7 +13,7 @@ import se.lu.nateko.cp.meta.utils.rdf4j.*
 import java.net.URI
 import scala.collection.mutable
 import scala.util.control.NoStackTrace
-import scala.util.{Success, Failure, Try}
+import scala.util.{Failure, Try}
 
 import StatementSource.{getPropValueHolders, getStatements, getTypes}
 
@@ -178,13 +178,13 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 		}.flatten
 	}
 
-	def deleteIndividual(uriStr: String): Try[Int] =
+	def deleteIndividual(uriStr: String): Try[Int] = Try{
 		val uri = factory.createIRI(uriStr)
-		val toRemove = instServer.writeContextsView.access:
-			getStatements(uri) ++ getStatements(null, null, uri)
-		instServer.writeContextsView.removeAll(toRemove).flatMap(_ =>
-			Success(toRemove.length)
-		)
+		val writeServer = instServer.writeContextsView
+		val toRemove = writeServer.access:
+			(getStatements(uri) ++ getStatements(null, null, uri)).distinct
+		writeServer.removeAll(toRemove).map(_ => toRemove.size)
+	}.flatten
 
 	def performReplacement(replacement: ReplaceDto): Try[Unit] = instServer.access:
 		val updates = Try{

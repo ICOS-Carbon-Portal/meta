@@ -6,7 +6,7 @@ import org.eclipse.rdf4j.query.parser.sparql.SPARQLParser
 import org.eclipse.rdf4j.query.parser.ParsedTupleQuery
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, Rdf4jInstanceServer}
-import se.lu.nateko.cp.meta.onto.{InstOnto, Onto}
+import se.lu.nateko.cp.meta.onto.{toAsciiEquivalent, InstOnto, Onto}
 import se.lu.nateko.cp.meta.utils.rdf4j.Loading
 import scala.jdk.CollectionConverters.SetHasAsScala
 
@@ -24,7 +24,7 @@ class InstOntoTests extends AnyFunSpec{
 
 	describe("getIndividual"){
 
-		it("correctly constructs display name for Membership individual"){
+		it("constructs display name for Membership individual"){
 			val uri = new URI(TestConfig.instOntUri + "atcDirector")
 			val indInfo = instOnto.getIndividual(uri)
 			
@@ -72,6 +72,87 @@ class InstOntoTests extends AnyFunSpec{
 
 			assert(!query.contains("STRSTARTS(STR(?s),"))
 		}
+	}
+
+	val metaResourcesPeopleStr = "http://meta.icos-cp.eu/resources/people/"
+
+	describe("toAsciiEquivalent") {
+
+		it("normalizes strings without special characters"){
+			assert(toAsciiEquivalent("").equals(""))
+			assert(toAsciiEquivalent("test").equals("test"))
+		}
+		it("normalizes strings containing accented characters"){
+			assert(toAsciiEquivalent("tést").equals("test"))
+			assert(toAsciiEquivalent("èàóṕåñ").equals("eaopan"))
+		}
+		it("normalizes strings containing characters with diacritics other than accents"){
+			assert(toAsciiEquivalent("œæøđł").equals("oeaeodl"))
+			assert(toAsciiEquivalent("å_ö_é_ñ_æ_ø").equals("a_o_e_n_ae_o"))
+		}
+		it("leaves percent-encoded strings unchanged"){
+			val uriStr = metaResourcesPeopleStr+"J%C3%B6rg%20M%C3%BCller"
+			assert(toAsciiEquivalent(uriStr) == uriStr)
+		}
+
+	}
+
+	describe("isUriFree") {
+
+		it("accepts an individual that contains accented characters and spaces"){
+			val uriStr = metaResourcesPeopleStr+"tést æç1"
+			assert(instOnto.isUriFree(uriStr))
+		}
+		it("does not accept an individual that contains cyrillic characters"){
+			val uriStr = metaResourcesPeopleStr+"Привет мир"
+			assert(!instOnto.isUriFree(uriStr))
+		}
+		it("does not accept an individual that contains chinese characters"){
+			val uriStr = metaResourcesPeopleStr+"你好世界"
+			assert(!instOnto.isUriFree(uriStr))
+		}
+
+	}
+	
+	describe("createIndividual") {
+		
+		val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
+
+		it("creates an individual without the accented characters and spaces"){
+			val uriStr = metaResourcesPeopleStr+"tést æç2"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"test_aec2")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"test_aec2"))
+		}
+		it("creates 'Strasse' individual"){
+			val uriStr = metaResourcesPeopleStr+"Straße"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Strasse")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Strasse"))
+		}
+		it("creates 'Thordis_Gudmundsdottir' individual"){
+			val uriStr = metaResourcesPeopleStr+"Þórdís Guðmundsdóttir"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Thordis_Gudmundsdottir")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Thordis_Gudmundsdottir"))
+		}
+		it("creates 'Aegir' individual"){
+			val uriStr = metaResourcesPeopleStr+"Ægir"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).get == metaResourcesPeopleStr+"Aegir")
+			assert(instOnto.hasIndividual(uriStr))
+			assert(instOnto.hasIndividual(metaResourcesPeopleStr+"Aegir"))
+		}
+		it("does not create an individual that contains unrecognized cyrillic characters"){
+			val uriStr = metaResourcesPeopleStr+"Привет мир"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
+			assert(!instOnto.hasIndividual(uriStr))
+		}
+		it("does not create an individual that contains unrecognized chinese characters"){
+			val uriStr = metaResourcesPeopleStr+"你好世界"
+			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
+			assert(!instOnto.hasIndividual(uriStr))
+		}
+	
 	}
 
 	describe("deleteIndividual"){
@@ -135,6 +216,7 @@ class InstOntoTests extends AnyFunSpec{
 
 		it("returns a Failure instead of throwing for an invalid URI"){
 			assert(instOnto.deleteIndividual("not-a-uri").isFailure)
+
 		}
 
 	}

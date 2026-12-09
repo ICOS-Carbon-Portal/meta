@@ -107,10 +107,11 @@ module.exports = function(Backend, selectTypeAction, selectIndividAction, select
 			if(this.selectedType !== newIndReq.type) return;
 
 			Backend.createIndividual(newIndReq.uri, newIndReq.type).then(
-				function(){
+				function(createdUri){
 					//TODO Revise the next two lines and the related data flow
 					self.fetchIndividuals(newIndReq.type);
-					selectIndividAction(newIndReq.uri); //will trigger both this store and the EditStore
+					//the backend normalizes the URI (accents, spaces), so select the one it actually created
+					selectIndividAction(createdUri || newIndReq.uri); //will trigger both this store and the EditStore
 				},
 				function(err){console.log(err);}
 			);

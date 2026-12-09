@@ -11,11 +11,47 @@ import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, RdfUpdate, Statement
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
 import java.net.URI
+import java.text.Normalizer
 import scala.collection.mutable
 import scala.util.control.NoStackTrace
-import scala.util.{Failure, Try}
+import scala.util.{Success, Failure, Try}
 
 import StatementSource.{getPropValueHolders, getStatements, getTypes}
+
+
+private val asciiReplacements: Map[Char, String] = Map(
+	'œ' -> "oe", 'Œ' -> "Oe",
+	'æ' -> "ae", 'Æ' -> "Ae",
+	'ø' -> "o", 'Ø' -> "O",
+	'đ' -> "d", 'Đ' -> "D",
+	'ł' -> "l", 'Ł' -> "L",
+	'ħ' -> "h", 'Ħ' -> "H",
+	'ŧ' -> "t", 'Ŧ' -> "T",
+	'ƀ' -> "b", 'Ƀ' -> "B",
+	'ƃ' -> "b", 'Ƃ' -> "B",
+	'ƌ' -> "d", 'Ƌ' -> "D",
+	'ð' -> "d", 'Ð' -> "D",
+	'ƚ' -> "l", 'Ƚ' -> "L",
+	'ƶ' -> "z", 'Ƶ' -> "Z",
+	'ǥ' -> "g", 'Ǥ' -> "G",
+	'ɉ' -> "j", 'Ɉ' -> "J",
+	'ɍ' -> "r", 'Ɍ' -> "R",
+	'ɏ' -> "y", 'Ɏ' -> "Y",
+	'ɨ' -> "i", 'Ɨ' -> "I",
+	'ʉ' -> "u", 'Ʉ' -> "U",
+	'ᵽ' -> "p", 'Ᵽ' -> "P",
+	'ⱡ' -> "l", 'Ⱡ' -> "L",
+	'þ' -> "th", 'Þ'-> "Th", 
+	'ß' -> "ss"
+)
+/**
+ * Normalizes a string to 7-bit ASCII.
+ * For example "å_ö_é_ñ_æ_ø" -> "a_o_e_n_ae_o"
+ */
+def toAsciiEquivalent(str: String): String = 
+	Normalizer.normalize(str, Normalizer.Form.NFKD)
+		.flatMap(c => asciiReplacements.getOrElse(c, c.toString))
+		.replaceAll("[^\\p{ASCII}]", "") // remove all accents (output from NFKD normalization) and remaining non ascii characters
 
 class InstOnto (instServer: InstanceServer, val onto: Onto):
 
@@ -166,17 +202,28 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 		)
 	end getIndividual
 
-	def hasIndividual(uriStr: String): Boolean = instServer.access: conn ?=>
-		conn.hasStatement(factory.createIRI(uriStr), RDF.TYPE, null)
+	private def normalizeUri(uriStr: String): String = toAsciiEquivalent(uriStr.replace(" ", "_"))
 
-	def createIndividual(uriStr: String, typeUriStr: String): Try[Unit] = {
-		if(hasIndividual(uriStr)) Failure(new Exception("Individual already exists!") with NoStackTrace)
-		else Try{
-			val uri = factory.createIRI(uriStr)
-			val typeUri = factory.createIRI(typeUriStr)
-			instServer.addInstance(uri, typeUri)
-		}.flatten
-	}
+	def hasIndividual(uriStr: String): Boolean = instServer.access: conn ?=>
+		conn.hasStatement(factory.createIRI(normalizeUri(uriStr)), RDF.TYPE, null)
+
+	private def validateNewUri(uriStr: String): Try[String] =
+		val normalized = normalizeUri(uriStr)
+		if normalized.length < uriStr.length then
+			Failure(new Exception("Some unrecognized characters are dropped after normalization") with NoStackTrace)
+		else if hasIndividual(uriStr) then
+			Failure(new Exception("Individual already exists!") with NoStackTrace)
+		else Success(normalized)
+
+	def isUriFree(uriStr: String): Boolean = validateNewUri(uriStr).isSuccess
+
+	def createIndividual(uriStr: String, typeUriStr: String): Try[String] =
+		validateNewUri(uriStr).flatMap: normalized =>
+			Try{
+				val uri = factory.createIRI(normalized)
+				val typeUri = factory.createIRI(typeUriStr)
+				instServer.addInstance(uri, typeUri)
+			}.flatten.map(_ => normalized)
 
 	def deleteIndividual(uriStr: String): Try[Int] = Try{
 		val uri = factory.createIRI(uriStr)

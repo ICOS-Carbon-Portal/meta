@@ -2,7 +2,7 @@
 @import se.lu.nateko.cp.meta.core.data.EnvriConfig
 @import eu.icoscp.envri.Envri
 
-@(devVersion: Boolean, licences: Seq[(URI, String)])(implicit envri: Envri, conf: EnvriConfig)
+@(devVersion: Boolean, jsVersion: String, licences: Seq[(URI, String)])(implicit envri: Envri, conf: EnvriConfig)
 @ServerSidePage("Upload", Some("Upload"), headerExtra = Some(header)){
 	<style>
 	#main {
@@ -82,7 +82,6 @@
 		}
 	}
 	@if(envri == Envri.SITES) {
-		.new-doi-button,
 		.keywords-block,
 		.licence-block,
 		.sampling-height-block,
@@ -558,7 +557,8 @@ write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscree
 }
 
 @jspath = @{
-	if(devVersion) "uploadgui-fastopt.js" else "uploadgui-opt.js"
+	val file = if(devVersion) "uploadgui-fastopt.js" else "uploadgui-opt.js"
+	if(jsVersion.isEmpty) file else s"$file?v=$jsVersion"
 }
 
 @optionalsite = @{

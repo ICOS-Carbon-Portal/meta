@@ -1,9 +1,13 @@
 package se.lu.nateko.cp.meta.test
 
+import org.eclipse.rdf4j.model.{IRI, Value}
+import org.eclipse.rdf4j.model.vocabulary.RDFS
 import org.eclipse.rdf4j.query.parser.sparql.SPARQLParser
 import org.eclipse.rdf4j.query.parser.ParsedTupleQuery
 import org.scalatest.funspec.AnyFunSpec
+import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, Rdf4jInstanceServer}
 import se.lu.nateko.cp.meta.onto.{toAsciiEquivalent, InstOnto, Onto}
+import se.lu.nateko.cp.meta.utils.rdf4j.Loading
 import scala.jdk.CollectionConverters.SetHasAsScala
 
 import java.net.URI
@@ -147,6 +151,69 @@ class InstOntoTests extends AnyFunSpec{
 			val uriStr = metaResourcesPeopleStr+"你好世界"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
 			assert(!instOnto.hasIndividual(uriStr))
+
+	describe("deleteIndividual"){
+
+		it("deletes an individual once and returns 1"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTest1"
+			val typeUriStr = "http://meta.icos-cp.eu/ontologies/cpmeta/Person"
+			instOnto.createIndividual(uriStr, typeUriStr).get
+			val result = instOnto.deleteIndividual(uriStr).get
+			assert(result == 1)
+			assert(!instOnto.hasIndividual(uriStr))
+		}
+		it("deletes no individual and returns 0"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTest2"
+			val result = instOnto.deleteIndividual(uriStr).get
+			assert(result == 0)
+			assert(!instOnto.hasIndividual(uriStr))
+		}
+
+		import scala.language.unsafeNulls
+
+		val f = TestConfig.instServer.factory
+		val personType = f.createIRI(TestConfig.ontUri + "Person")
+
+		def has(server: InstanceServer, subj: IRI | Null, pred: IRI | Null, obj: Value | Null): Boolean =
+			server.access: conn ?=>
+				conn.hasStatement(subj, pred, obj)
+
+		it("counts a self-referencing statement once and deletes it"){
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTestSelfRef"
+			val uri = f.createIRI(uriStr)
+			val server = TestConfig.instServer
+			server.addInstance(uri, personType).get
+			server.addPropertyValue(uri, RDFS.SEEALSO, uri).get
+
+			assert(instOnto.deleteIndividual(uriStr).get == 2)
+			assert(!has(server, uri, null, null))
+			assert(!has(server, null, null, uri))
+		}
+
+		it("deletes only from the write graph and leaves read-only statements in place"){
+			val ontGraph = f.createIRI(TestConfig.ontUri)
+			val instGraph = f.createIRI(TestConfig.instOntUri)
+			val server = new Rdf4jInstanceServer(Loading.emptyInMemory, Seq(ontGraph, instGraph), instGraph)
+			val writeGraph = server.writeContextsView
+			val readOnlyGraph = server.withContexts(Seq(ontGraph), ontGraph)
+			val localInstOnto = new InstOnto(server, onto)
+
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTestMixed"
+			val uri = f.createIRI(uriStr)
+			server.addInstance(uri, personType).get
+			readOnlyGraph.addPropertyValue(uri, RDFS.LABEL, f.createLiteral("read-only label")).get
+
+			assert(localInstOnto.deleteIndividual(uriStr).get == 1)
+			assert(!has(writeGraph, uri, null, null))
+			assert(has(readOnlyGraph, uri, RDFS.LABEL, null))
+
+			assert(localInstOnto.deleteIndividual(uriStr).get == 0)
+			assert(has(readOnlyGraph, uri, RDFS.LABEL, null))
+		}
+
+		it("returns a Failure instead of throwing for an invalid URI"){
+			assert(instOnto.deleteIndividual("not-a-uri").isFailure)
+
 		}
 
 	}

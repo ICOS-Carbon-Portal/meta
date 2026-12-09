@@ -3,6 +3,7 @@ package se.lu.nateko.cp.meta.routes
 import scala.language.unsafeNulls
 
 import akka.http.scaladsl.model.*
+import akka.http.scaladsl.model.headers.{CacheDirectives, `Cache-Control`}
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
 import eu.icoscp.envri.Envri
@@ -16,6 +17,7 @@ import se.lu.nateko.cp.meta.services.upload.PageContentMarshalling
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
 import java.net.URI
+import java.security.MessageDigest
 import scala.language.postfixOps
 import scala.util.Using
 
@@ -44,7 +46,10 @@ object StaticRoute {
 						//exclude other ENVRIES' default licences from the list
 						toExclude.contains(licUri)
 					}
-					complete(views.html.UploadGuiPage(devVersion, licences)(envri, envriConfigs(envri)))
+					val jsVersion = if devVersion then resourceVersion(devJsName) else optJsVersion
+					// Revalidate the page so it never points at an outdated script URL
+					respondWithHeader(`Cache-Control`(CacheDirectives.`no-cache`)):
+						complete(views.html.UploadGuiPage(devVersion, jsVersion, licences)(envri, envriConfigs(envri)))
 				} ~
 				path(Segment){getFromResource}
 			}
@@ -97,6 +102,24 @@ object StaticRoute {
 			getFromResource("robots.txt")
 		}
 	}
+
+	private val devJsName = "uploadgui-fastopt.js"
+
+	// The upload GUI's script is served from the jar with a fixed Last-Modified
+	// date and no Cache-Control, so browsers can cache it for a very long time.
+	// Its URL carries a hash of its contents, so every new build gets a new URL.
+	private lazy val optJsVersion: String = resourceVersion("uploadgui-opt.js")
+
+	private def resourceVersion(name: String): String =
+		Option(getClass.getResourceAsStream("/" + name)).fold(""): is =>
+			Using.resource(is): is =>
+				val digest = MessageDigest.getInstance("SHA-256")
+				val buf = new Array[Byte](65536)
+				var n = is.read(buf)
+				while n > 0 do
+					digest.update(buf, 0, n)
+					n = is.read(buf)
+				digest.digest().take(8).map(b => f"$b%02x").mkString
 
 	private def getLicences(sparql: SparqlRunner): Seq[(URI, String)] = {
 		val q = SparqlQuery(

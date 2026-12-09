@@ -28,7 +28,7 @@ class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 	private val encodedClassUri = URLEncoder.encode(classUri.toString, StandardCharsets.UTF_8)
 
 	private val typeUri = new URI(TestConfig.ontUri + "Person")
-	private val encodedTypeUri = URLEncoder.encode(classUri.toString, StandardCharsets.UTF_8)
+	private val encodedTypeUri = URLEncoder.encode(typeUri.toString, StandardCharsets.UTF_8)
 
 	describe("MetadataEntryRouting getIndividualsSparql"):
 
@@ -59,3 +59,24 @@ class MetadataEntryRoutingTests extends AnyFunSpec with ScalatestRouteTest:
 			Post(s"/createIndividual") ~> route ~> check:
 				assert(status === StatusCodes.BadRequest)
 				assert(responseAs[String].equals("Please provide 'uri' and 'typeUri' URL parameters"))
+	
+	describe("MetadataEntryRouting deleteIndividual"):
+
+		it("returns 400 Bad Request if no 'uri' parameter was provided"):
+			Post(s"/deleteIndividual") ~> route ~> check:
+				assert(status === StatusCodes.BadRequest)
+				assert(responseAs[String].contains("Please provide a 'uri' parameter"))
+
+		it("returns 404 Not Found if no individual was deleted"):
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTest3"
+			Post(s"/deleteIndividual?uri=$uriStr") ~> route ~> check:
+				assert(status === StatusCodes.NotFound)
+				assert(responseAs[String].contains("Could not find individual"))
+
+		it("returns 200 OK if an individual was deleted"):
+			val uriStr = "http://meta.icos-cp.eu/resources/people/deleteTest4"
+			Post(s"/createIndividual?uri=$uriStr&typeUri=$encodedTypeUri") ~> route ~> check:
+				assert(status === StatusCodes.OK)
+			Post(s"/deleteIndividual?uri=$uriStr") ~> route ~> check:
+				assert(status === StatusCodes.OK)
+				assert(responseAs[String].contains("Deleted 1 statement(s)"))

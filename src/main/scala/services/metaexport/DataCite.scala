@@ -2,6 +2,7 @@ package se.lu.nateko.cp.meta.services.metaexport
 
 import scala.language.unsafeNulls
 
+import eu.icoscp.envri.Envri
 import se.lu.nateko.cp.doi.meta.*
 import se.lu.nateko.cp.doi.{CoolDoi, Doi, DoiMeta}
 import se.lu.nateko.cp.meta.core.data.{Agent, DataObject, DocObject, FunderIdType, Funding, Organization, Person, StaticCollection, StaticObject}
@@ -11,8 +12,12 @@ import se.lu.nateko.cp.meta.utils.Validated
 import java.time.{Instant, Year}
 
 
-class DataCite(doiMaker: String => Doi, fetchCollObjectsRecursively: StaticCollection => Validated[Seq[StaticObject]]):
+class DataCite(doiMaker: String => Doi, fetchCollObjectsRecursively: StaticCollection => Validated[Seq[StaticObject]])(using envri: Envri):
 	import DataCite.{*, given}
+
+	private val publisher: String = envri match
+		case Envri.SITES => "Swedish Infrastructure for Ecosystem Science"
+		case _ => "ICOS ERIC -- Carbon Portal"
 
 	private val ccby4 = Rights(rights = "Creative Commons Attribution 4.0 International", rightsUri = Some("https://creativecommons.org/licenses/by/4.0"), rightsIdentifier = Some("CC-BY-4.0"))
 	private val cc0 = Rights(rights = "Creative Commons Zero v1.0 Universal", rightsUri = Some("https://creativecommons.org/publicdomain/zero/1.0/"), rightsIdentifier = Some("CC0-1.0"))
@@ -41,7 +46,7 @@ class DataCite(doiMaker: String => Doi, fetchCollObjectsRecursively: StaticColle
 			doi = doiMaker(CoolDoi.makeRandom),
 			creators = getCreators(dobj),
 			titles = dobj.references.title.map(t => Seq(Title(t, None, None))),
-			publisher = Some("ICOS ERIC -- Carbon Portal"),
+			publisher = Some(publisher),
 			publicationYear = Some(pubYear),
 			types = Some(ResourceType(None, Some(ResourceTypeGeneral.Dataset))),
 			subjects = dobj.keywords.getOrElse(Nil).map(keyword => Subject(keyword)),
@@ -80,7 +85,7 @@ class DataCite(doiMaker: String => Doi, fetchCollObjectsRecursively: StaticColle
 	def makeDocObjectDoi(doc: DocObject) = DoiMeta(
 		doi = doiMaker(CoolDoi.makeRandom),
 		titles = doc.references.title.map(title => Seq(Title(title, None, None))),
-		publisher = Some("ICOS ERIC -- Carbon Portal"),
+		publisher = Some(publisher),
 		publicationYear = Some(Year.now.getValue),
 		descriptions = doc.description.map(d => Description(d, DescriptionType.Abstract, None)).toSeq,
 		creators = getCreators(doc),
@@ -119,7 +124,7 @@ class DataCite(doiMaker: String => Doi, fetchCollObjectsRecursively: StaticColle
 			doi = doiMaker(CoolDoi.makeRandom),
 			creators = creators,
 			titles = Some(Seq(Title(coll.title, None, None))),
-			publisher = Some("ICOS ERIC -- Carbon Portal"),
+			publisher = Some(publisher),
 			publicationYear = Some(Year.now.getValue),
 			types = Some(ResourceType(None, Some(ResourceTypeGeneral.Collection))),
 			subjects = subjects,

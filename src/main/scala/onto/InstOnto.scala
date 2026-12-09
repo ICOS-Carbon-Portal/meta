@@ -225,12 +225,13 @@ class InstOnto (instServer: InstanceServer, val onto: Onto):
 				instServer.addInstance(uri, typeUri)
 			}.flatten.map(_ => normalized)
 
-	def deleteIndividual(uriStr: String): Try[Unit] = Try:
+	def deleteIndividual(uriStr: String): Try[Int] = Try{
 		val uri = factory.createIRI(uriStr)
-		val toRemove = instServer.access:
-			getStatements(uri) ++ getStatements(null, null, uri)
-		instServer.removeAll(toRemove)
-
+		val writeServer = instServer.writeContextsView
+		val toRemove = writeServer.access:
+			(getStatements(uri) ++ getStatements(null, null, uri)).distinct
+		writeServer.removeAll(toRemove).map(_ => toRemove.size)
+	}.flatten
 
 	def performReplacement(replacement: ReplaceDto): Try[Unit] = instServer.access:
 		val updates = Try{

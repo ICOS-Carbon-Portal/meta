@@ -121,7 +121,7 @@ object UploadDtoReader{
 		preExistingDoi = coll.doi.map(Doi.parse).collect{
 			case Success(doi) => doi
 		},
-		documentation = coll.documentation.map(_.hash),
+		documentation = coll.documentation.mapO3(_.hash),
 		coverage = coll.coverage.map(readCoverage)
 	)
 

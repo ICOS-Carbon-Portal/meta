@@ -8,6 +8,7 @@ import se.lu.nateko.cp.meta.api.RdfLens
 import se.lu.nateko.cp.meta.api.RdfLens.{CollConn, DocConn}
 import se.lu.nateko.cp.meta.core.crypto.Sha256Sum
 import se.lu.nateko.cp.meta.core.data.*
+import se.lu.nateko.cp.meta.core.data.OptionalOneOrSeq.fromSeq
 import se.lu.nateko.cp.meta.instanceserver.StatementSource.{
 	resourceHasType,
 	getSingleString,
@@ -75,8 +76,8 @@ class CollectionReader(val metaVocab: CpmetaVocab, citer: CitableItem => Referen
 			description <- getOptionalString[CollConn](coll, dct.description)
 			parentColls <- getParentCollections(coll)
 			doi <- getOptionalString[CollConn](coll, metaVocab.hasDoi)
-			documentationUriOpt <- getOptionalUri[CollConn](coll, RDFS.SEEALSO)
-			documentation <- documentationUriOpt.map(getPlainDocObject).sinkOption
+			documentation <- Validated.sequence(getUriValues[CollConn](coll, RDFS.SEEALSO)
+				.map(getPlainDocObject(_)))
 			coverage <- fetchCollCoverage(coll)
 		yield
 			val (nextVersion, latestVersion) = getNextAndLatestVersions(coll)(using collConn)
@@ -92,7 +93,7 @@ class CollectionReader(val metaVocab: CpmetaVocab, citer: CitableItem => Referen
 				previousVersion = getPreviousVersions(coll)(using collConn).headOption.map(_.toJava),
 				parentCollections = parentColls,
 				doi = doi,
-				documentation = documentation,
+				documentation = fromSeq(documentation),
 				coverage = coverage,
 				references = References.empty
 			)

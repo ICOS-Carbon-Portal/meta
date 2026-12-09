@@ -65,7 +65,7 @@ class UploadValidator(servers: DataObjectInstanceServers):
 			amended <- for
 				_ <- scoped.validatePrevVers(meta)
 				_ <- scoped.validateLicence(meta)
-				_ <- scoped.validateDocumentation(meta)
+				_ <- scoped.validateDocumentation(scoped.documentationOf(meta))
 				_ <- scoped.growingIsGrowing(meta, spec, submConf)
 				_ <- validateActors(meta)
 				_ <- validateTemporalCoverage(meta, spec)
@@ -100,6 +100,7 @@ class UploadValidator(servers: DataObjectInstanceServers):
 			_ <- userAuthorizedBySubmitter(submConf, uploader)
 			_ <- submitterAuthorizedByCollectionCreator(submConf, hash)
 			_ <- validatePreviousCollectionVersion(coll.isNextVersionOf, hash)
+			_ <- scoped.validateDocumentation(coll.documentation.flattenToSeq)
 		yield NotUsed
 
 	def noProductionProvenanceIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =

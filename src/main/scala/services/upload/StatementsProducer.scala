@@ -134,7 +134,10 @@ class StatementsProducer(vocab: CpVocab, metaVocab: CpmetaVocab) {
 			coll.members.map{elem =>
 				makeSt(collIri, dct.hasPart, elem.toRdf)
 			} ++
-			makeSt(collIri, RDFS.SEEALSO, coll.documentation.map(vocab.getStaticObject))
+			coll.documentation.flattenToSeq.map{docHash =>
+				val doc = vocab.getStaticObject(docHash)
+				makeSt(collIri, RDFS.SEEALSO, doc)
+			}
 	}
 
 	def getGeoFeatureStatements(itemIri: IRI, spatial: GeoFeature | GeoJsonString)(using Envri): Seq[Statement] =

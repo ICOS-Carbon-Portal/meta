@@ -90,10 +90,11 @@ class MetadataEntryRouting(authRouting: AuthenticationRouting)(using envriConfig
 				} ~
 				pathSuffix("deleteIndividual"){
 					parameter("uri"){ uriStr =>
-						instOnto.deleteIndividual(uriStr).get
-						complete(StatusCodes.OK)
+						val result = instOnto.deleteIndividual(uriStr).get
+						if (result == 0) complete((StatusCodes.NotFound, "Could not find individual "+uriStr+". Check the URI and its encoding."))
+						else complete((StatusCodes.OK, "Deleted "+result+" statement(s) about "+uriStr))
 					} ~
-					complete((StatusCodes.BadRequest, "Please provide 'uri' and 'typeUri' URL parameters"))
+					complete((StatusCodes.BadRequest, "Please provide a 'uri' parameter"))
 				}
 			}
 		}

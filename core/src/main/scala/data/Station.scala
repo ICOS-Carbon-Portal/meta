@@ -113,8 +113,16 @@ case class OtcStationSpecifics(
 	discontinued: Boolean,
 	operationalPeriod: Option[String],
 	timeZoneOffset: Option[Int],
-	documentation: Seq[PlainStaticObject]
+	documentation: Seq[PlainStaticObject],
+	events: Seq[StationEvent]
 ) extends IcosStationSpecifics
+
+case class StationEvent(
+	self: UriResource,
+	description: String,
+	start: Option[LocalDate],
+	stop: Option[LocalDate]
+)
 
 case class EtcStationSpecifics(
 	theme: Option[DataTheme],

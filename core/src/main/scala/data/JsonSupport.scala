@@ -243,7 +243,14 @@ object JsonSupport extends CommonJsonSupport:
 	given JsonFormat[IcosStationClass] = enumFormat(IcosStationClass.valueOf, IcosStationClass.values)
 	given RootJsonFormat[AtcStationSpecifics] = jsonFormat7(AtcStationSpecifics.apply)
 	given RootJsonFormat[EtcStationSpecifics] = jsonFormat13(EtcStationSpecifics.apply)
-	given RootJsonFormat[OtcStationSpecifics] = jsonFormat7(OtcStationSpecifics.apply)
+	given JsonFormat[StationEvent] = jsonFormat4(StationEvent.apply)
+	given RootJsonFormat[OtcStationSpecifics] with
+		private val default = jsonFormat8(OtcStationSpecifics.apply)
+		def write(otc: OtcStationSpecifics): JsValue = default.write(otc)
+		def read(value: JsValue): OtcStationSpecifics =
+			// JSON produced before the station events were introduced has no "events" field
+			val fields = value.asJsObject("OtcStationSpecifics must be a JSON object").fields
+			default.read(JsObject(fields.updated("events", fields.getOrElse("events", JsArray.empty))))
 	given RootJsonFormat[SitesStationSpecifics] = jsonFormat8(SitesStationSpecifics.apply)
 	given JsonFormat[CityNetwork] with
 		def write(cn: CityNetwork): JsValue = JsString(cn.toString)

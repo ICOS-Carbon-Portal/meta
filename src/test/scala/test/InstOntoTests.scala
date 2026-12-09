@@ -151,6 +151,9 @@ class InstOntoTests extends AnyFunSpec{
 			val uriStr = metaResourcesPeopleStr+"你好世界"
 			assert(instOnto.createIndividual(uriStr, typeUriStr).isFailure)
 			assert(!instOnto.hasIndividual(uriStr))
+		}
+	
+	}
 
 	describe("deleteIndividual"){
 

@@ -69,7 +69,7 @@ class UploadValidator(servers: DataObjectInstanceServers):
 				_ <- scoped.growingIsGrowing(meta, spec, submConf)
 				_ <- validateActors(meta)
 				_ <- validateTemporalCoverage(meta, spec)
-				_ <- noProductionProvenanceIfL0(meta, spec)
+				_ <- noSpatioTemporalIfL0(meta, spec)
 				_ <- validateFormatsByFileExt(meta, spec)
 				amended0 <- validateSpatialCoverage(meta)
 				amended <- scoped.validateFileName(amended0)
@@ -103,11 +103,10 @@ class UploadValidator(servers: DataObjectInstanceServers):
 			_ <- scoped.validateDocumentation(coll.documentation.flattenToSeq)
 		yield NotUsed
 
-	def noProductionProvenanceIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
-		if spec.dataLevel == 0 && meta.specificInfo.fold(
-			spTempMeta => true,
-			stationMeta => stationMeta.production.nonEmpty
-		) then userFail("Level 0 data object cannot contain production provenance") else ok
+	def noSpatioTemporalIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
+		if spec.dataLevel == 0 && meta.specificInfo.isLeft then
+			userFail("Level 0 data object cannot be spatio-temporal")
+		else ok
 
 	def getSubmitterConfig(dto: UploadDto)(using envri: Envri): Try[DataSubmitterConfig] =
 		ConfigLoader.submittersConfig.submitters(envri).get(dto.submitterId) match

@@ -103,7 +103,7 @@ class UploadValidator(servers: DataObjectInstanceServers):
 			_ <- scoped.validateDocumentation(coll.documentation.flattenToSeq)
 		yield NotUsed
 
-	def noSpatioTemporalIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
+	private def noSpatioTemporalIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
 		if spec.dataLevel == 0 && meta.specificInfo.isLeft then
 			userFail("Level 0 data object cannot be spatio-temporal")
 		else ok

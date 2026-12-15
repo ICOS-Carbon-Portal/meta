@@ -97,7 +97,7 @@ object UploadApiRoute extends CpmetaJsonProtocol{
 						authRouting.mustBeLoggedIn{uploader =>
 							optionalHeaderValueByName("X-Request-ID"){ reqId =>
 								reqId.foldLeft(log.atInfo())(_.addKeyValue("requestId", _))
-									.log(s"Metadata upload request from ${uploader.email}")
+									.log(s"Metadata upload started")
 								replyWithErrorOnBadContent{
 									entity(as[ObjectUploadDto]){uploadMeta =>
 										reportAccessUri(service.registerUpload(uploadMeta, uploader))

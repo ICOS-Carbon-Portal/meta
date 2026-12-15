@@ -1,0 +1,64 @@
+package se.lu.nateko.cp.meta.test.routes
+
+import akka.http.scaladsl.model.{ContentTypes, HttpEntity}
+import akka.http.scaladsl.model.headers.RawHeader
+import akka.http.scaladsl.server.Directives.*
+import akka.http.scaladsl.server.Route
+import akka.http.scaladsl.testkit.ScalatestRouteTest
+import akka.stream.scaladsl.Source
+import akka.util.ByteString
+import org.scalatest.funspec.AnyFunSpec
+import se.lu.nateko.cp.meta.routes.RequestLogging
+
+import scala.concurrent.duration.DurationInt
+
+class RequestLoggingTest extends AnyFunSpec with ScalatestRouteTest{
+
+	describe("request ids"){
+		val route = Route.seal(RequestLogging(
+			path("other"){ complete("other") } ~
+			(path("upload") & post){ complete("Registered") } ~
+			path("sparql"){
+				val body = Source.single(ByteString("result")).initialDelay(50.millis)
+				(get | post)(complete(HttpEntity(ContentTypes.`text/plain(UTF-8)`, body)))
+			}
+		))
+		def responseRequestId = header("X-Request-ID").map(_.value)
+		def isGenerated(id: String) = "meta-[0-9a-z]{12}".r.matches(id)
+
+		it("are generated for POST /upload and returned in a response header"){
+			Post("/upload") ~> route ~> check{
+				assert(responseRequestId.exists(isGenerated))
+			}
+		}
+
+		it("are generated for GET and POST /sparql and returned in a response header"){
+			for(req <- Seq(Get("/sparql"), Post("/sparql"))) req ~> route ~> check{
+				assert(responseAs[String] == "result")
+				assert(responseRequestId.exists(isGenerated))
+			}
+		}
+
+		it("are taken from a well-formed incoming X-Request-ID header"){
+			Post("/upload") ~> addHeader(RawHeader("X-Request-ID", "nginx-abc.123")) ~> route ~> check{
+				assert(responseRequestId == Some("nginx-abc.123"))
+			}
+			Get("/sparql") ~> addHeader(RawHeader("X-Request-ID", "nginx-def.456")) ~> route ~> check{
+				assert(responseRequestId == Some("nginx-def.456"))
+			}
+		}
+
+		it("replace malformed incoming X-Request-ID headers"){
+			val bad = Seq("has space", "x".repeat(65).nn, "quote\"", "")
+			for(id <- bad) Post("/upload") ~> addHeader(RawHeader("X-Request-ID", id)) ~> route ~> check{
+				assert(responseRequestId.exists(isGenerated))
+			}
+		}
+
+		it("are not added to other requests"){
+			Get("/other") ~> route ~> check{
+				assert(responseRequestId.isEmpty)
+			}
+		}
+	}
+}

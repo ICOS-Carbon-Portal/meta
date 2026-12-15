@@ -62,7 +62,7 @@ object MainRoute {
 			db.magicRepo, db.instanceServers, authRouting, db.makeReadonlyDumpIndexAndCaches, config.sparql
 		).route
 
-		handleExceptions(exceptionHandler){
+		val route = handleExceptions(exceptionHandler){
 			sparqlRoute ~
 			metaEntryRoute ~
 			uploadRoute ~
@@ -79,6 +79,7 @@ object MainRoute {
 			} ~
 			linkedDataRoute
 		}
+		RequestLogging(route)
 	end apply
 
 }

@@ -1,6 +1,6 @@
 package se.lu.nateko.cp.meta.test.routes
 
-import akka.http.scaladsl.model.{ContentTypes, HttpEntity}
+import akka.http.scaladsl.model.{ContentTypes, HttpEntity, Uri}
 import akka.http.scaladsl.model.headers.RawHeader
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
@@ -59,6 +59,26 @@ class RequestLoggingTest extends AnyFunSpec with ScalatestRouteTest{
 			Get("/other") ~> route ~> check{
 				assert(responseRequestId.isEmpty)
 			}
+		}
+	}
+
+	describe("queryParamsForLog"){
+		import RequestLogging.queryParamsForLog
+
+		it("is empty without a query string"){
+			assert(queryParamsForLog(Uri("/sparql")) == "")
+		}
+
+		it("decodes parameters and escapes them onto a single line"){
+			val query = "SELECT * WHERE {\n\t?s ?p \"o\\\" }"
+			val uri = Uri("/sparql").withQuery(Uri.Query("query" -> query, "type" -> "csv"))
+			assert(queryParamsForLog(uri) ==
+				"""; query parameters: query="SELECT * WHERE {\n\t?s ?p \"o\\\" }", type="csv"""")
+		}
+
+		it("tolerates percent-encoded bytes that are not valid UTF-8"){
+			// malformed percent-encoding is rejected when the URI is parsed, invalid UTF-8 is not
+			assert(queryParamsForLog(Uri("/sparql?query=%ff")) == "; query parameters: query=\"�\"")
 		}
 	}
 }

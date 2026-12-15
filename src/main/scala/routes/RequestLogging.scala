@@ -11,6 +11,7 @@ import akka.util.ByteString
 import java.util.concurrent.ThreadLocalRandom
 import scala.concurrent.ExecutionContext
 import scala.language.unsafeNulls
+import scala.util.Try
 
 /** Assigns request ids to POST /upload and GET/POST /sparql requests, returns them in the
   * X-Request-ID response header and logs the completion of such requests under their id. */
@@ -36,11 +37,12 @@ private[meta] object RequestLogging{
 				}(sealedRoute)
 			else if(path == sparqlPath && (method == HttpMethods.GET || method == HttpMethods.POST)) extractLog: log =>
 				val requestId = requestIdOf(request)
+				val params = queryParamsForLog(request.uri)
 				val started = System.nanoTime()
 				mapResponse{ response =>
 					val status = response.status.intValue.toString
 					onEntityEnd(response.addHeader(RawHeader(RequestIdHeader, requestId))){ () =>
-						log.info(s"SPARQL request $requestId completed with status $status in ${secondsSince(started)} s")
+						log.info(s"SPARQL request $requestId completed with status $status in ${secondsSince(started)} s$params")
 					}
 				}(sealedRoute)
 			else inner
@@ -52,6 +54,32 @@ private[meta] object RequestLogging{
 	def requestIdOf(request: HttpRequest): String = request.headers
 		.collectFirst{ case h if h.is("x-request-id") && ValidRequestId.matches(h.value) => h.value }
 		.getOrElse(newRequestId())
+
+	/** Query parameters (the SPARQL query itself for GET requests) as a log line suffix, empty if there are none.
+	  * Values are decoded for readability, with control characters escaped to keep multi-line queries on one log line.
+	  * Their length is bounded by akka.http.parsing.max-uri-length. */
+	def queryParamsForLog(uri: Uri): String = uri.rawQueryString match
+		case None => ""
+		case Some(raw) =>
+			val rendered = Try(uri.query()).toOption match
+				case Some(query) => query.map((k, v) => s"${escapeForLog(k)}=\"${escapeForLog(v)}\"").mkString(", ")
+				// not expected, as akka-http validates the URI when parsing the request; this runs outside the sealed route, so must not throw
+				case None => escapeForLog(raw)
+			s"; query parameters: $rendered"
+
+	private def escapeForLog(s: String): String = {
+		val sb = new java.lang.StringBuilder(s.length)
+		s.foreach{
+			case '\\' => sb.append("\\\\")
+			case '"' => sb.append("\\\"")
+			case '\n' => sb.append("\\n")
+			case '\r' => sb.append("\\r")
+			case '\t' => sb.append("\\t")
+			case c if Character.isISOControl(c) => sb.append(f"\\u${c.toInt}%04x")
+			case c => sb.append(c)
+		}
+		sb.toString
+	}
 
 	private val IdChars = 12
 	private val IdSpace = BigInt(36).pow(IdChars).toLong // 36^12 ≈ 4.7e18, fits in a Long

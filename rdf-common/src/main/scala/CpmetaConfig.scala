@@ -177,9 +177,13 @@ case class StatsClientConfig(downloadsUri: String, previews: RestheartConfig)
 
 case class SentryConfig(dsn: String)
 
+/** Separate HTTP listener for the Prometheus /metrics endpoint, kept off the public port */
+case class MetricsConfig(port: Int, httpBindInterface: String)
+
 case class CpmetaConfig(
 	port: Int,
 	httpBindInterface: String,
+	metrics: MetricsConfig,
 	dataUploadService: UploadServiceConfig,
 	stationLabelingService: Option[LabelingServiceConfig],
 	instanceServers: InstanceServersConfig,
@@ -250,8 +254,9 @@ object ConfigLoader extends CpmetaJsonProtocol:
 	given RootJsonFormat[RestheartConfig] = jsonFormat2(RestheartConfig.apply)
 	given RootJsonFormat[StatsClientConfig] = jsonFormat2(StatsClientConfig.apply)
 	given RootJsonFormat[SentryConfig] = jsonFormat1(SentryConfig.apply)
+	given RootJsonFormat[MetricsConfig] = jsonFormat2(MetricsConfig.apply)
 
-	given RootJsonFormat[CpmetaConfig] = jsonFormat15(CpmetaConfig.apply)
+	given RootJsonFormat[CpmetaConfig] = jsonFormat16(CpmetaConfig.apply)
 
 	lazy val default: CpmetaConfig = appConfig.getValue("cpmeta").parseAs[CpmetaConfig]
 

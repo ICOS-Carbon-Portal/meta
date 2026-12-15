@@ -70,6 +70,7 @@ lazy val metaCore = (project in file("core"))
 
 val akkaVersion = "2.6.18"
 val akkaHttpVersion = "10.2.8"
+val prometheusVersion = "1.4.3"
 val rdf4jVersion = "5.0.2"
 val owlApiVersion = "5.1.20"
 
@@ -135,6 +136,8 @@ lazy val meta = (project in file("."))
 			"ch.qos.logback"         % "logback-classic"                    % "1.4.14",
 			"io.sentry"              % "sentry"                             % "8.37.1",
 			"io.sentry"              % "sentry-logback"                     % "8.37.1",
+			"io.prometheus"          % "prometheus-metrics-exposition-textformats" % prometheusVersion,
+			"io.prometheus"          % "prometheus-metrics-instrumentation-jvm" % prometheusVersion,
 			"org.eclipse.rdf4j"      % "rdf4j-repository-sail"              % rdf4jVersion,
 			"org.eclipse.rdf4j"      % "rdf4j-sail-memory"                  % rdf4jVersion,
 			"org.eclipse.rdf4j"      % "rdf4j-sail-nativerdf"               % rdf4jVersion,

@@ -8,7 +8,7 @@ import io.sentry.Sentry
 import se.lu.nateko.cp.cpauth.core.ConfigLoader.appConfig
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.metaflow.MetaFlow
-import se.lu.nateko.cp.meta.routes.MainRoute
+import se.lu.nateko.cp.meta.routes.{MainRoute, MetricsRouting}
 import se.lu.nateko.cp.meta.services.citation.CitationClient.{readCitCache, readDoiCache}
 import se.lu.nateko.cp.meta.services.sparql.magic.IndexHandler
 import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData
@@ -52,14 +52,17 @@ object Main extends App with CpmetaJsonProtocol{
 		metaflow <- Future.fromTry(MetaFlow.initiate(db, config));
 		idxOpt <- optIndexDataFut;
 		_ = db.initSparqlMagicIndex(idxOpt);
+		metrics = new MetricsRouting;
 		route = MainRoute(db, metaflow, config);
 		//_ = log.info("SPARQL magic index initialized, starting the HTTP server...");
-		binding <- Http().newServerAt(config.httpBindInterface, config.port).bind(route)
+		binding <- Http().newServerAt(config.httpBindInterface, config.port).bind(route);
+		// Own listener, so that /metrics is never reachable through the public port
+		metricsBinding <- Http().newServerAt(config.metrics.httpBindInterface, config.metrics.port).bind(metrics.route)
 	) yield {
 		sys.addShutdownHook {
 			metaflow.cancel()
 			try {
-				Await.result(binding.unbind(), 10.seconds)
+				Await.result(binding.unbind().zip(metricsBinding.unbind()), 10.seconds)
 			} finally {
 				db.close()
 				Sentry.close()
@@ -69,6 +72,7 @@ object Main extends App with CpmetaJsonProtocol{
 			println("meta service shutdown successful")
 		}
 		log.info(binding.toString)
+		log.info(s"Metrics endpoint: $metricsBinding")
 	}
 
 	startup.failed.foreach{err =>

@@ -69,16 +69,21 @@ class RequestLoggingTest extends AnyFunSpec with ScalatestRouteTest{
 			assert(queryParamsForLog(Uri("/sparql")) == "")
 		}
 
-		it("decodes parameters and escapes them onto a single line"){
-			val query = "SELECT * WHERE {\n\t?s ?p \"o\\\" }"
+		it("decodes parameters, escapes quotes and backslashes, and turns whitespace into spaces"){
+			val query = "SELECT ?s\nWHERE {\r\n\t?s ?p \"o\\\" }"
 			val uri = Uri("/sparql").withQuery(Uri.Query("query" -> query, "type" -> "csv"))
 			assert(queryParamsForLog(uri) ==
-				"""; query parameters: query="SELECT * WHERE {\n\t?s ?p \"o\\\" }", type="csv"""")
+				"""; query parameters: query="SELECT ?s WHERE {   ?s ?p \"o\\\" }", type="csv"""")
 		}
 
 		it("tolerates percent-encoded bytes that are not valid UTF-8"){
 			// malformed percent-encoding is rejected when the URI is parsed, invalid UTF-8 is not
-			assert(queryParamsForLog(Uri("/sparql?query=%ff")) == "; query parameters: query=\"�\"")
+			assert(queryParamsForLog(Uri("/sparql?query=%ff")) == "; query parameters: query=\"\"")
+		}
+
+		it("keeps letters of any script but drops all other non-ASCII characters"){
+			val uri = Uri("/sparql").withQuery(Uri.Query("query" -> "Lönnstorp‮° x"))
+			assert(queryParamsForLog(uri) == """; query parameters: query="Lönnstorp x"""")
 		}
 	}
 }

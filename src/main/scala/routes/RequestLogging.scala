@@ -56,8 +56,8 @@ private[meta] object RequestLogging{
 		.getOrElse(newRequestId())
 
 	/** Query parameters (the SPARQL query itself for GET requests) as a log line suffix, empty if there are none.
-	  * Values are decoded for readability, with control characters escaped to keep multi-line queries on one log line.
-	  * Their length is bounded by akka.http.parsing.max-uri-length. */
+	  * Values are decoded for readability, with whitespace (line breaks included) replaced by spaces to keep queries
+	  * on one log line, and other non-whitelisted characters dropped. Their length is bounded by akka.http.parsing.max-uri-length. */
 	def queryParamsForLog(uri: Uri): String = uri.rawQueryString match
 		case None => ""
 		case Some(raw) =>
@@ -67,19 +67,19 @@ private[meta] object RequestLogging{
 				case None => escapeForLog(raw)
 			s"; query parameters: $rendered"
 
-	private def escapeForLog(s: String): String = {
-		val sb = new java.lang.StringBuilder(s.length)
-		s.foreach{
-			case '\\' => sb.append("\\\\")
-			case '"' => sb.append("\\\"")
-			case '\n' => sb.append("\\n")
-			case '\r' => sb.append("\\r")
-			case '\t' => sb.append("\\t")
-			case c if Character.isISOControl(c) => sb.append(f"\\u${c.toInt}%04x")
-			case c => sb.append(c)
-		}
-		sb.toString
+	/** Keeps only whitelisted characters, escaping `\` and `"` so that values can be quoted unambiguously,
+	  * and turning whitespace (line breaks, tabs, ...) into spaces so that tokens are not glued together */
+	private def escapeForLog(s: String): String = s.flatMap{
+		case c @ ('\\' | '"') => s"\\$c"
+		case c if isSafeForLog(c) => c.toString
+		case c if Character.isWhitespace(c) => " "
+		case _ => ""
 	}
+
+	// Printable ASCII and letters/digits of any script. Everything else (controls, bidi and other
+	// format characters, symbols, surrogates of supplementary characters, ...) is dropped
+	private def isSafeForLog(c: Char): Boolean =
+		(c >= ' ' && c <= '~') || Character.isLetterOrDigit(c)
 
 	private val IdChars = 12
 	private val IdSpace = BigInt(36).pow(IdChars).toLong // 36^12 ≈ 4.7e18, fits in a Long

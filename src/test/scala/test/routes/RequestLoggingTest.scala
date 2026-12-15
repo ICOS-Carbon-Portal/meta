@@ -1,5 +1,6 @@
 package se.lu.nateko.cp.meta.test.routes
 
+import akka.event.Logging
 import akka.http.scaladsl.model.{ContentTypes, HttpEntity, Uri}
 import ch.qos.logback.classic.Logger as LogbackLogger
 import ch.qos.logback.classic.spi.ILoggingEvent
@@ -9,9 +10,11 @@ import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
 import akka.http.scaladsl.testkit.ScalatestRouteTest
 import akka.stream.scaladsl.Source
+import akka.testkit.TestProbe
 import akka.util.ByteString
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.routes.RequestLogging
+import se.lu.nateko.cp.meta.utils.RequestIdLogging
 
 import scala.concurrent.duration.DurationInt
 import scala.jdk.CollectionConverters.*
@@ -86,6 +89,60 @@ class RequestLoggingTest extends AnyFunSpec with ScalatestRouteTest{
 			finally
 				logger.detachAppender(appender)
 				appender.stop()
+		}
+	}
+
+	describe("inner routes of requests with ids"){
+		// echoes the request id seen by the inner route, and logs through the request context logger
+		val echo = (RequestLogging.requestId & extractLog){ (requestId, log) =>
+			log.info("inner route log")
+			complete(requestId.getOrElse("none"))
+		}
+		val route = Route.seal(RequestLogging(path("upload" | "other")(echo)))
+
+		def captureInfoEvents(thunk: => Unit): List[Logging.Info] =
+			val probe = TestProbe()
+			system.eventStream.subscribe(probe.ref, classOf[Logging.Info])
+			try
+				thunk
+				probe.receiveWhile(1.second, 200.millis){
+					case info: Logging.Info => Some(info).filter(_.message == "inner route log")
+				}.flatten.toList
+			finally system.eventStream.unsubscribe(probe.ref)
+
+		it("get the id as a request attribute, and a request context logger with the id in its MDC"){
+			val events = captureInfoEvents{
+				Post("/upload") ~> addHeader(RawHeader("X-Request-ID", "inner-id")) ~> route ~> check{
+					assert(responseAs[String] == "inner-id")
+				}
+			}
+			assert(events.map(_.mdc.get(RequestIdLogging.MdcKey)) == List(Some("inner-id")))
+		}
+
+		it("are the only ones getting them"){
+			val events = captureInfoEvents{
+				Post("/other") ~> addHeader(RawHeader("X-Request-ID", "spoofed")) ~> route ~> check{
+					assert(responseAs[String] == "none")
+				}
+			}
+			assert(events.map(_.mdc.get(RequestIdLogging.MdcKey)) == List(None))
+		}
+	}
+
+	describe("RequestIdLogging.withMdc"){
+		import org.slf4j.MDC
+		import RequestIdLogging.{MdcKey, withMdc}
+
+		it("sets the id for the duration of the call, restoring the previous value"){
+			assert(withMdc(Some("outer")){
+				val inner = withMdc(Some("inner"))(MDC.get(MdcKey))
+				(inner, MDC.get(MdcKey))
+			} == ("inner", "outer"))
+			assert(MDC.get(MdcKey) == null)
+		}
+
+		it("leaves the MDC alone without an id"){
+			assert(withMdc(None)(MDC.get(MdcKey)) == null)
 		}
 	}
 

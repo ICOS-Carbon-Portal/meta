@@ -22,8 +22,9 @@ trait QueryEvaluator[Q <: Query] {
 		getConnection: () => RepositoryConnection,
 		queryStr: String,
 		dispatcher: String,
-		onFinish: () => Unit
-	): Source[ByteString, NotUsed] = QueryStreaming.source(this, getConnection, queryStr, dispatcher, onFinish)
+		onFinish: () => Unit,
+		requestId: Option[String] = None
+	): Source[ByteString, NotUsed] = QueryStreaming.source(this, getConnection, queryStr, dispatcher, onFinish, requestId)
 }
 
 class TupleQueryEvaluator(wf: TupleQueryResultWriterFactory) extends QueryEvaluator[TupleQuery] {

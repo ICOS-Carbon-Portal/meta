@@ -2,6 +2,7 @@ package se.lu.nateko.cp.meta.routes
 
 import scala.language.unsafeNulls
 
+import akka.event.LoggingAdapter
 import akka.http.scaladsl.model.*
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.{ExceptionHandler, MalformedRequestContentRejection, RejectionHandler, Route}
@@ -16,6 +17,7 @@ import se.lu.nateko.cp.meta.core.etcupload.JsonSupport.given
 import se.lu.nateko.cp.meta.metaflow.MetaUploadService
 import se.lu.nateko.cp.meta.services.*
 import se.lu.nateko.cp.meta.services.upload.*
+import se.lu.nateko.cp.meta.utils.RequestIdLogging
 import se.lu.nateko.cp.meta.{CpmetaJsonProtocol, ObjectUploadDto, StaticCollectionDto}
 
 import java.net.URI
@@ -77,8 +79,8 @@ object UploadApiRoute extends CpmetaJsonProtocol{
 			post{
 				path("etc"){
 					(ensureLocalRequest & replyWithErrorOnBadContent){
-						entity(as[EtcUploadMetadata]){ uploadMeta =>
-							reportAccessUri(service.registerEtcUpload(uploadMeta))
+						(entity(as[EtcUploadMetadata]) & extractLog){ (uploadMeta, log) =>
+							reportAccessUri(service.registerEtcUpload(uploadMeta)(using log))
 						}
 					}
 				} ~
@@ -90,14 +92,17 @@ object UploadApiRoute extends CpmetaJsonProtocol{
 							}
 						}
 					} ~
-					pathEnd{
+					(pathEnd & RequestLogging.requestId & extractLog){(requestId, log) =>
+						given LoggingAdapter = log
+						// registration runs synchronously on this thread, so the SLF4J MDC set here covers it
+						def register(reg: => Try[AccessUri]) = reportAccessUri(RequestIdLogging.withMdc(requestId)(reg))
 						authRouting.mustBeLoggedIn{uploader =>
 							replyWithErrorOnBadContent{
 								entity(as[ObjectUploadDto]){uploadMeta =>
-									reportAccessUri(service.registerUpload(uploadMeta, uploader))
+									register(service.registerUpload(uploadMeta, uploader))
 								} ~
 								entity(as[StaticCollectionDto]){collMeta =>
-									reportAccessUri(service.registerStaticCollection(collMeta, uploader))
+									register(service.registerStaticCollection(collMeta, uploader))
 								}
 							}
 						}

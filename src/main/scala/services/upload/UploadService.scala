@@ -3,6 +3,7 @@ package se.lu.nateko.cp.meta.services.upload
 import scala.language.unsafeNulls
 
 import akka.actor.ActorSystem
+import akka.event.LoggingAdapter
 import akka.http.scaladsl.model.Uri
 import akka.stream.Materializer
 import eu.icoscp.envri.Envri
@@ -39,7 +40,7 @@ class UploadService(
 	
 	import RdfLens.GlobConn
 	import servers.{ metaVocab, vocab, metaReader }
-	import system.{ dispatcher, log }
+	import system.dispatcher
 
 	private val uploadLock = new UploadLock
 
@@ -52,7 +53,8 @@ class UploadService(
 	private val staticCollUpdater = new StaticCollMetadataUpdater(vocab, metaVocab)
 	private val statementProd = StatementsProducer(vocab, metaVocab)
 
-	def registerUpload(meta0: ObjectUploadDto, uploader: UserId)(using Envri): Try[AccessUri] =
+	/** `log` is meant to be the request context logger (with the request id in its MDC) */
+	def registerUpload(meta0: ObjectUploadDto, uploader: UserId)(using Envri, LoggingAdapter): Try[AccessUri] =
 		for
 			meta <- validator.validateObject(meta0, uploader)
 			submitterConf <- validator.getSubmitterConfig(meta)
@@ -65,7 +67,7 @@ class UploadService(
 		yield accessUri
 
 
-	def registerEtcUpload(etcMeta: EtcUploadMetadata): Try[AccessUri] =
+	def registerEtcUpload(etcMeta: EtcUploadMetadata)(using LoggingAdapter): Try[AccessUri] =
 		given Envri = Envri.ICOS
 		for
 			meta <- etcHelper.transform(etcMeta)
@@ -105,7 +107,7 @@ class UploadService(
 						AccessUri(collIri.toJava)
 
 
-	private def registerDataObjUpload(meta: DataObjectDto, submittingOrg: URI)(using Envri): Try[AccessUri] =
+	private def registerDataObjUpload(meta: DataObjectDto, submittingOrg: URI)(using Envri, LoggingAdapter): Try[AccessUri] =
 		val serverV = servers.vanillaGlobal.access:
 			for
 				metaLens <- servers.lenses.metaInstanceLens
@@ -118,7 +120,7 @@ class UploadService(
 		yield accessUri
 
 
-	private def registerObjUpload(dto: ObjectUploadDto, server: InstanceServer, submittingOrg: URI)(using Envri): Try[AccessUri] =
+	private def registerObjUpload(dto: ObjectUploadDto, server: InstanceServer, submittingOrg: URI)(using Envri)(using log: LoggingAdapter): Try[AccessUri] =
 		uploadLock.wrapTry(dto.hashSum):
 			server.access: conn ?=>
 				given GlobConn = RdfLens.global(using conn)

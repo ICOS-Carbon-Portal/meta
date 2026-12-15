@@ -2,12 +2,13 @@ package se.lu.nateko.cp.meta.routes
 
 import akka.NotUsed
 import akka.http.scaladsl.model.headers.RawHeader
-import akka.http.scaladsl.model.{HttpEntity, HttpMethods, HttpRequest, HttpResponse, Uri}
+import akka.http.scaladsl.model.{AttributeKey, HttpEntity, HttpMethods, HttpRequest, HttpResponse, Uri}
 import akka.http.scaladsl.server.Directives.*
-import akka.http.scaladsl.server.Route
+import akka.http.scaladsl.server.{Directive0, Directive1, Route}
 import akka.stream.scaladsl.Flow
 import akka.util.ByteString
-import org.slf4j.{Logger, LoggerFactory, MDC}
+import org.slf4j.{Logger, LoggerFactory}
+import se.lu.nateko.cp.meta.utils.RequestIdLogging
 
 import java.util.concurrent.ThreadLocalRandom
 import scala.concurrent.ExecutionContext
@@ -16,10 +17,17 @@ import scala.util.Try
 
 /** Assigns request ids to POST /upload and GET/POST /sparql requests, returns them in the
   * X-Request-ID response header and logs the completion of such requests with the id
-  * in the logging MDC (under [[RequestIdMdcKey]]). */
+  * in the logging MDC (under [[RequestIdMdcKey]]).
+  * The inner route gets the id as a request attribute (see [[requestId]]), and a request context
+  * logger (`extractLog`) whose events carry the id in their MDC. */
 private[meta] object RequestLogging{
 	val RequestIdHeader = "X-Request-ID"
-	val RequestIdMdcKey = "requestId"
+	val RequestIdMdcKey = RequestIdLogging.MdcKey
+
+	private val RequestIdAttr = AttributeKey[String]("requestId")
+
+	/** The id of the current request, if it is one of those that get one */
+	val requestId: Directive1[Option[String]] = extractRequest.map(_.attribute(RequestIdAttr))
 
 	// Plain SLF4J rather than Akka's LoggingAdapter: the latter logs asynchronously from its
 	// logger actor, so the caller's SLF4J MDC would not be seen by the appenders
@@ -41,7 +49,7 @@ private[meta] object RequestLogging{
 					val status = response.status.intValue
 					logInfo(requestId)(s"Metadata upload request completed with status $status in ${secondsSince(started)} s")
 					response.addHeader(RawHeader(RequestIdHeader, requestId))
-				}(sealedRoute)
+				}(withRequestId(requestId)(sealedRoute))
 			else if(path == sparqlPath && (method == HttpMethods.GET || method == HttpMethods.POST))
 				val requestId = requestIdOf(request)
 				val params = queryParamsForLog(request.uri)
@@ -51,16 +59,21 @@ private[meta] object RequestLogging{
 					onEntityEnd(response.addHeader(RawHeader(RequestIdHeader, requestId))){ () =>
 						logInfo(requestId)(s"SPARQL request completed with status $status in ${secondsSince(started)} s$params")
 					}
-				}(sealedRoute)
+				}(withRequestId(requestId)(sealedRoute))
 			else inner
 	}
+
+	/** Hands the request id to the inner route, as a request attribute and in the MDC of its request context logger */
+	private def withRequestId(requestId: String): Directive0 = extractActorSystem.flatMap: system =>
+		// same logger name and source as the default request context logger (the actor system's one)
+		val log = RequestIdLogging.akkaLog(system, s"${system.getClass.getName}(${system.name})", system.getClass, requestId)
+		mapRequestContext: ctx =>
+			ctx.withLog(log).withRequest(ctx.request.addAttribute(RequestIdAttr, requestId))
 
 	/** Logs with the request id in the MDC. MDC is thread-local, and this may run on any thread
 	  * (stream termination callbacks included), so the entry is set and removed around the call. */
 	private def logInfo(requestId: String)(msg: => String): Unit =
-		if log.isInfoEnabled then
-			val mdcEntry = MDC.putCloseable(RequestIdMdcKey, requestId)
-			try log.info(msg) finally mdcEntry.close()
+		if log.isInfoEnabled then RequestIdLogging.withMdc(Some(requestId))(log.info(msg))
 
 	// Incoming ids end up in logs and response headers, so only accept tame ones
 	private val ValidRequestId = "[A-Za-z0-9._-]{1,64}".r

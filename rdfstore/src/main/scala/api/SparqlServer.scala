@@ -4,7 +4,8 @@ import akka.http.scaladsl.marshalling.ToResponseMarshaller
 import org.eclipse.rdf4j.model.Statement
 import org.eclipse.rdf4j.query.BindingSet
 
-case class SparqlQuery(query: String, clientId: Option[String] = None)
+/** @param requestId id of the HTTP request the query comes with, for logging */
+case class SparqlQuery(query: String, clientId: Option[String] = None, requestId: Option[String] = None)
 
 trait SparqlServer:
 	/**

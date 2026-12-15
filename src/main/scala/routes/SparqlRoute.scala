@@ -47,9 +47,9 @@ object SparqlRoute:
 		val makeResponse: String => Route = query =>
 			handleExceptions(MainRoute.exceptionHandler):
 				handleRejections(RejectionHandler.default):
-					getClientIp: ip =>
+					(getClientIp & RequestLogging.requestId): (ip, requestId) =>
 						ensureNoEmptyOkResponseDueToTimeout:
-							complete(SparqlQuery(query, ip))
+							complete(SparqlQuery(query, ip, requestId))
 
 		val badRequestResponse: Route =
 			complete(StatusCodes.BadRequest -> (

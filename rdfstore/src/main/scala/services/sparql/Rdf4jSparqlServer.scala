@@ -24,6 +24,7 @@ import org.eclipse.rdf4j.rio.turtle.TurtleWriterFactory
 import se.lu.nateko.cp.meta.SparqlServerConfig
 import se.lu.nateko.cp.meta.api.{SparqlQuery, SparqlServer}
 import se.lu.nateko.cp.meta.services.CpmetaVocab
+import se.lu.nateko.cp.meta.utils.RequestIdLogging
 
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
@@ -92,13 +93,16 @@ class Rdf4jSparqlServer(
 			// the query source, which then stops reading the store promptly (see QueryStreaming).
 			val run = QueryRun(qquoter)
 			val sparqlCtxt = ExecutionContext.fromExecutor(qquoter)
+			val qlog = queryStr.requestId.fold(log)(
+				RequestIdLogging.akkaLog(system, Logging.simpleName(classOf[Rdf4jSparqlServer]), classOf[Rdf4jSparqlServer], _)
+			)
 
 			//the query is admitted to run by the per-client quota manager
 			val sparqlEntityBytes: Source[ByteString, NotUsed] = Source
 				.lazyFuture(() => Future(Done)(using sparqlCtxt))
 				.flatMapConcat { _ =>
 					protocolOption.evaluator
-						.source(() => run.open(repo), queryStr.query, QueryDispatcher, run.finish)
+						.source(() => run.open(repo), queryStr.query, QueryDispatcher, run.finish, queryStr.requestId)
 				}
 				.wireTap {
 					Sink.head[ByteString].mapMaterializedValue(
@@ -109,9 +113,9 @@ class Rdf4jSparqlServer(
 					system.scheduler.scheduleOnce(config.maxQueryRuntimeSec.seconds) {
 						if (!doneFut.isCompleted) {
 							if (qquoter.keepRunningIndefinitely) {
-								log.info(s"Permitting long-running query ${qquoter.qid} from client ${qquoter.cid}")
+								qlog.info(s"Permitting long-running query ${qquoter.qid} from client ${qquoter.cid}")
 							} else {
-								log.info(s"Terminating long-running query ${qquoter.qid} from client ${qquoter.cid}")
+								qlog.info(s"Terminating long-running query ${qquoter.qid} from client ${qquoter.cid}")
 								errPromise.tryFailure(CancellationException())
 							}
 						}

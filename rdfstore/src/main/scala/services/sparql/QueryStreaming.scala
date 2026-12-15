@@ -8,6 +8,7 @@ import akka.util.{ByteString, ByteStringBuilder}
 import org.eclipse.rdf4j.common.iteration.CloseableIteration
 import org.eclipse.rdf4j.query.{Query, QueryInterruptedException, QueryResult}
 import org.eclipse.rdf4j.repository.RepositoryConnection
+import se.lu.nateko.cp.meta.utils.RequestIdLogging.withMdc
 
 import scala.concurrent.ExecutionContext
 
@@ -33,17 +34,20 @@ private[sparql] object QueryStreaming {
 	 * A source that (upon materialization) opens a connection, evaluates the query and streams the serialized results.
 	 * The blocking I/O runs in its own async island on `dispatcher`.
 	 * `onFinish` is called once the query result and the connection have been closed (or failed to open).
+	 * All the work on the query (in which the triple store and the query evaluation may log) is done with
+	 * `requestId` in the logging MDC of the thread doing it.
 	 */
 	def source[Q <: Query](
 		evaluator: QueryEvaluator[Q],
 		getConnection: () => RepositoryConnection,
 		queryStr: String,
 		dispatcher: String,
-		onFinish: () => Unit
+		onFinish: () => Unit,
+		requestId: Option[String]
 	): Source[ByteString, NotUsed] = Source.fromMaterializer { (_, _) =>
 		val cancellation = QueryCancellation()
 		Source.unfoldResource[ByteString, QuerySession](
-			create = () => {
+			create = () => withMdc(requestId) {
 				try {
 					QueryCancellation.within(cancellation) {
 						val conn = getConnection()
@@ -63,8 +67,8 @@ private[sparql] object QueryStreaming {
 						throw err
 				}
 			},
-			read = sess => QueryCancellation.within(cancellation)(sess.readChunk()),
-			close = _.close()
+			read = sess => withMdc(requestId)(QueryCancellation.within(cancellation)(sess.readChunk())),
+			close = sess => withMdc(requestId)(sess.close())
 		)
 		.async(dispatcher)
 		// outside of the async island, so it sees the stream end even while the island is stuck in a long read

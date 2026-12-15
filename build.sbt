@@ -136,6 +136,7 @@ lazy val meta = (project in file("."))
 			"ch.qos.logback"         % "logback-classic"                    % "1.4.14",
 			"io.sentry"              % "sentry"                             % "8.37.1",
 			"io.sentry"              % "sentry-logback"                     % "8.37.1",
+			"io.prometheus"          % "prometheus-metrics-core"           % prometheusVersion,
 			"io.prometheus"          % "prometheus-metrics-exposition-textformats" % prometheusVersion,
 			"io.prometheus"          % "prometheus-metrics-instrumentation-jvm" % prometheusVersion,
 			"org.eclipse.rdf4j"      % "rdf4j-repository-sail"              % rdf4jVersion,

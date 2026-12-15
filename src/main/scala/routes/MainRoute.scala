@@ -31,7 +31,7 @@ object MainRoute {
 			}
 	}
 
-	def apply(db: MetaDb, metaFlow: MetaFlow, config: CpmetaConfig)(using sys: ActorSystem, ctxt: ExecutionContext): Route =
+	def apply(db: MetaDb, metaFlow: MetaFlow, config: CpmetaConfig, metrics: MetricsRouting)(using sys: ActorSystem, ctxt: ExecutionContext): Route =
 
 		given LoggingBus = sys.eventStream
 		given ToResponseMarshaller[SparqlQuery] = db.sparql.marshaller
@@ -62,25 +62,24 @@ object MainRoute {
 			db.magicRepo, db.instanceServers, authRouting, db.makeReadonlyDumpIndexAndCaches, config.sparql
 		).route
 
-		RequestLogging(
-			handleExceptions(exceptionHandler) {
-				sparqlRoute ~
-				metaEntryRoute ~
-				uploadRoute ~
-				doiRoute ~
-				labelingRoute ~
-				filesRoute ~
-				authRoute ~
-				staticRoute ~
-				sitemapRoute ~
-				adminRoute ~
-				dtoDlRoute ~
-				path("buildInfo"){
-					complete(se.lu.nateko.cp.meta.BuildInfo.toString)
-				} ~
-				linkedDataRoute
-			}
-		)
+		val route = handleExceptions(exceptionHandler){
+			sparqlRoute ~
+			metaEntryRoute ~
+			uploadRoute ~
+			doiRoute ~
+			labelingRoute ~
+			filesRoute ~
+			authRoute ~
+			staticRoute ~
+			sitemapRoute ~
+			adminRoute ~
+			dtoDlRoute ~
+			path("buildInfo"){
+				complete(se.lu.nateko.cp.meta.BuildInfo.toString)
+			} ~
+			linkedDataRoute
+		}
+		RequestLogging(metrics.observe(route))
 	end apply
 
 }

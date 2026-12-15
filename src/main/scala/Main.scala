@@ -53,7 +53,7 @@ object Main extends App with CpmetaJsonProtocol{
 		idxOpt <- optIndexDataFut;
 		_ = db.initSparqlMagicIndex(idxOpt);
 		metrics = new MetricsRouting;
-		route = MainRoute(db, metaflow, config);
+		route = MainRoute(db, metaflow, config, metrics);
 		//_ = log.info("SPARQL magic index initialized, starting the HTTP server...");
 		binding <- Http().newServerAt(config.httpBindInterface, config.port).bind(route);
 		// Own listener, so that /metrics is never reachable through the public port

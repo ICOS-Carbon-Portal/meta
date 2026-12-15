@@ -62,24 +62,25 @@ object MainRoute {
 			db.magicRepo, db.instanceServers, authRouting, db.makeReadonlyDumpIndexAndCaches, config.sparql
 		).route
 
-		val route = handleExceptions(exceptionHandler){
-			sparqlRoute ~
-			metaEntryRoute ~
-			uploadRoute ~
-			doiRoute ~
-			labelingRoute ~
-			filesRoute ~
-			authRoute ~
-			staticRoute ~
-			sitemapRoute ~
-			adminRoute ~
-			dtoDlRoute ~
-			path("buildInfo"){
-				complete(se.lu.nateko.cp.meta.BuildInfo.toString)
-			} ~
-			linkedDataRoute
-		}
-		RequestLogging(route)
-	end apply
+		RequestLogging(
+			handleExceptions(exceptionHandler) {
+				sparqlRoute ~
+				metaEntryRoute ~
+				uploadRoute ~
+				doiRoute ~
+				labelingRoute ~
+				filesRoute ~
+				authRoute ~
+				staticRoute ~
+				sitemapRoute ~
+				adminRoute ~
+				dtoDlRoute ~
+				path("buildInfo"){
+					complete(se.lu.nateko.cp.meta.BuildInfo.toString)
+				} ~
+				linkedDataRoute
+			}
+		)
+		end apply
 
 }

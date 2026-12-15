@@ -1,6 +1,9 @@
 package se.lu.nateko.cp.meta.test.routes
 
 import akka.http.scaladsl.model.{ContentTypes, HttpEntity, Uri}
+import ch.qos.logback.classic.Logger as LogbackLogger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import akka.http.scaladsl.model.headers.RawHeader
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
@@ -11,6 +14,7 @@ import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.routes.RequestLogging
 
 import scala.concurrent.duration.DurationInt
+import scala.jdk.CollectionConverters.*
 
 class RequestLoggingTest extends AnyFunSpec with ScalatestRouteTest{
 
@@ -59,6 +63,29 @@ class RequestLoggingTest extends AnyFunSpec with ScalatestRouteTest{
 			Get("/other") ~> route ~> check{
 				assert(responseRequestId.isEmpty)
 			}
+		}
+
+		it("are put into the MDC of the completion log events, and only there"){
+			val logger = RequestLogging.log.asInstanceOf[LogbackLogger]
+			val appender = new ListAppender[ILoggingEvent]
+			appender.start()
+			logger.addAppender(appender)
+			try
+				Post("/upload") ~> addHeader(RawHeader("X-Request-ID", "upload-id")) ~> route ~> check{
+					assert(status.isSuccess())
+				}
+				Get("/sparql") ~> addHeader(RawHeader("X-Request-ID", "sparql-id")) ~> route ~> check{
+					assert(responseAs[String] == "result")
+				}
+				def loggedIds = appender.synchronized(appender.list.nn.asScala.toList).map(_.getMDCPropertyMap.nn.get(RequestLogging.RequestIdMdcKey))
+				// SPARQL completion is logged when the response stream terminates, possibly after `check`
+				val deadline = 5.seconds.fromNow
+				while loggedIds.size < 2 && deadline.hasTimeLeft() do Thread.sleep(20)
+				assert(loggedIds == List("upload-id", "sparql-id"))
+				assert(org.slf4j.MDC.get(RequestLogging.RequestIdMdcKey) == null)
+			finally
+				logger.detachAppender(appender)
+				appender.stop()
 		}
 	}
 

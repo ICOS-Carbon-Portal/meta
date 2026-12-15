@@ -7,6 +7,7 @@ import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.Route
 import akka.stream.scaladsl.Flow
 import akka.util.ByteString
+import org.slf4j.{Logger, LoggerFactory, MDC}
 
 import java.util.concurrent.ThreadLocalRandom
 import scala.concurrent.ExecutionContext
@@ -14,9 +15,15 @@ import scala.language.unsafeNulls
 import scala.util.Try
 
 /** Assigns request ids to POST /upload and GET/POST /sparql requests, returns them in the
-  * X-Request-ID response header and logs the completion of such requests under their id. */
+  * X-Request-ID response header and logs the completion of such requests with the id
+  * in the logging MDC (under [[RequestIdMdcKey]]). */
 private[meta] object RequestLogging{
 	val RequestIdHeader = "X-Request-ID"
+	val RequestIdMdcKey = "requestId"
+
+	// Plain SLF4J rather than Akka's LoggingAdapter: the latter logs asynchronously from its
+	// logger actor, so the caller's SLF4J MDC would not be seen by the appenders
+	val log: Logger = LoggerFactory.getLogger(getClass.getName.stripSuffix("$"))
 
 	private val uploadPath = Uri.Path("/upload")
 	private val sparqlPath = Uri.Path("/sparql")
@@ -27,26 +34,33 @@ private[meta] object RequestLogging{
 		extractRequest: request =>
 			val path = request.uri.path
 			val method = request.method
-			if(method == HttpMethods.POST && path == uploadPath) extractLog: log =>
+			if(method == HttpMethods.POST && path == uploadPath)
 				val requestId = requestIdOf(request)
 				val started = System.nanoTime()
 				mapResponse{ response =>
-					val status = response.status.intValue.toString
-					log.info(s"Metadata upload request $requestId completed with status $status in ${secondsSince(started)} s")
+					val status = response.status.intValue
+					logInfo(requestId)(s"Metadata upload request completed with status $status in ${secondsSince(started)} s")
 					response.addHeader(RawHeader(RequestIdHeader, requestId))
 				}(sealedRoute)
-			else if(path == sparqlPath && (method == HttpMethods.GET || method == HttpMethods.POST)) extractLog: log =>
+			else if(path == sparqlPath && (method == HttpMethods.GET || method == HttpMethods.POST))
 				val requestId = requestIdOf(request)
 				val params = queryParamsForLog(request.uri)
 				val started = System.nanoTime()
 				mapResponse{ response =>
-					val status = response.status.intValue.toString
+					val status = response.status.intValue
 					onEntityEnd(response.addHeader(RawHeader(RequestIdHeader, requestId))){ () =>
-						log.info(s"SPARQL request $requestId completed with status $status in ${secondsSince(started)} s$params")
+						logInfo(requestId)(s"SPARQL request completed with status $status in ${secondsSince(started)} s$params")
 					}
 				}(sealedRoute)
 			else inner
 	}
+
+	/** Logs with the request id in the MDC. MDC is thread-local, and this may run on any thread
+	  * (stream termination callbacks included), so the entry is set and removed around the call. */
+	private def logInfo(requestId: String)(msg: => String): Unit =
+		if log.isInfoEnabled then
+			val mdcEntry = MDC.putCloseable(RequestIdMdcKey, requestId)
+			try log.info(msg) finally mdcEntry.close()
 
 	// Incoming ids end up in logs and response headers, so only accept tame ones
 	private val ValidRequestId = "[A-Za-z0-9._-]{1,64}".r

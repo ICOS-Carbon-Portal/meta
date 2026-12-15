@@ -81,6 +81,6 @@ object MainRoute {
 				linkedDataRoute
 			}
 		)
-		end apply
+	end apply
 
 }

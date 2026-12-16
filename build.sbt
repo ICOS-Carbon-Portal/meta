@@ -130,6 +130,7 @@ lazy val rdfCommon = (project in file("rdf-common"))
 
 lazy val rdfStore = (project in file("rdfstore"))
 	.dependsOn(metaCore, rdfCommon, metaCore % "test->test", rdfCommon % "test->test")
+	.enablePlugins(IcosCpSbtDeployPlugin)
 	.settings(
 		name := "meta-rdfstore",
 		version := "0.1.0",
@@ -158,11 +159,39 @@ lazy val rdfStore = (project in file("rdfstore"))
 			"org.eclipse.rdf4j"      % "rdf4j-repository-sparql"            % rdf4jVersion    % "test",
 			"org.scalatest"         %% "scalatest"                          % "3.2.11"        % "test",
 		),
+
+		Compile / mainClass := Some("se.lu.nateko.cp.meta.rdfstore.Main"),
+		reStart / baseDirectory := (ThisBuild / baseDirectory).value,
+
+		cpDeployTarget := "cpmeta_rdfstore",
+		cpDeployBuildInfoPackage := "se.lu.nateko.cp.meta.rdfstore",
+		cpDeployPreAssembly := Def.sequential(
+			metaCore / clean,
+			rdfCommon / clean,
+			clean,
+			metaCore / Test / test,
+			rdfCommon / Test / test,
+			Test / test
+		).value,
+		cpDeployPlaybook := "rdfstore.yml",
+		cpDeployPermittedInventories := Some(Seq("test-fs4")),
+		cpDeployInfraBranch := "valter/meta-split-rdfstore",
+
+		assembly / assemblyMergeStrategy := {
+			case PathList("META-INF", "maven", "com.google.guava", "guava", "pom.properties") => MergeStrategy.first
+			case PathList("META-INF", "maven", "com.google.guava", "guava", "pom.xml") => MergeStrategy.first
+			case PathList("org", "apache", "commons", "logging", _*) => MergeStrategy.first
+			case PathList(ps @ _*) if ps.last == "module-info.class" => MergeStrategy.discard
+			case "application.conf" => MergeStrategy.concat
+			case x => ((assembly / assemblyMergeStrategy).value)(x)
+		},
+
+		assembly / assemblyRepeatableBuild := false,
 	)
 
 lazy val meta = (project in file("."))
-	// meta runs the RDF store, and reaches it over HTTP on its internal endpoints
-	.dependsOn(metaCore, rdfCommon, rdfStore, metaCore % "test->test", rdfCommon % "test->test", rdfStore % "test->test")
+	// meta reaches the RDF store over HTTP, but tests may run it in the same process
+	.dependsOn(metaCore, rdfCommon, metaCore % "test->test", rdfCommon % "test->test", rdfStore % "test->test")
 	.enablePlugins(SbtTwirl,IcosCpSbtDeployPlugin)
 	.settings(
 		name := "meta",
@@ -216,14 +245,14 @@ lazy val meta = (project in file("."))
 			clean,
 			metaCore / Test / test,
 			rdfCommon / Test / test,
-			rdfStore / Test / test,
 			Test / test,
 			frontendBuild,
 			fetchGCMDKeywords
 		).value,
 		cpDeployPlaybook := "core.yml",
+		// meta needs a deployed rdfStore, so it is only deployed where rdfStore is
 		cpDeployPermittedInventories := Some(Seq("test-fs4")),
-		cpDeployInfraBranch := "master",
+		cpDeployInfraBranch := "valter/meta-split-rdfstore",
 
 		assembly / fullClasspath := {
 			val cp = (assembly / fullClasspath).value
@@ -307,7 +336,7 @@ lazy val uploadgui = (project in file("uploadgui"))
 		}
 	)
 lazy val tools = (project in file("tools"))
-	.dependsOn(meta)
+	.dependsOn(meta, rdfStore)
 	.settings(
 		name := "meta-tools",
 		version := "0.1.0",

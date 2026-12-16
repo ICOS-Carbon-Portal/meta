@@ -8,7 +8,6 @@ import akka.http.scaladsl.model.{ContentTypes, FormData, HttpEntity, HttpHeader,
 import akka.stream.scaladsl.Source
 import akka.util.ByteString
 import akka.http.scaladsl.model.headers.{`Access-Control-Allow-Origin`, Accept, HttpOrigin, Origin, RawHeader}
-import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.testkit.{RouteTestTimeout, ScalatestRouteTest}
 import org.eclipse.rdf4j.common.iteration.EmptyIteration
 import org.eclipse.rdf4j.model.vocabulary.RDFS
@@ -59,9 +58,10 @@ class RouteTest extends AnyWordSpec with Matchers with ScalatestRouteTest with B
 	private val forwardedFor = RawHeader("X-Forwarded-For", "192.0.2.1")
 
 	private given ToResponseMarshaller[SparqlRequest] = sparqlServer.marshaller
-	private val route = SparqlRoute(sparqlConf) ~ Route(
+	private val route = Route(
 		repo,
 		vanillaSparqlServer,
+		sparqlConf,
 		DerivedMetadataService.unavailable(repo.getValueFactory),
 		message => Future.successful(s"read-only: $message")
 	)
@@ -103,7 +103,7 @@ class RouteTest extends AnyWordSpec with Matchers with ScalatestRouteTest with B
 			val references = References.empty.copy(title = Some("Parity item"), citationString = Some("Citation from references"), licence = Some(licence))
 			val metadata = DerivedMetadata(resource, references, Some("Canonical citation"), Some(licence))
 			val derived = DerivedMetadataService.fixed(vf, Map(resource -> metadata))
-			val parityRoute = Route(repo, vanillaSparqlServer, derived, _ => Future.successful("unused"))
+			val parityRoute = Route(repo, vanillaSparqlServer, sparqlConf, derived, _ => Future.successful("unused"))
 
 			Post(
 				"/internal/derived/v1/resolve",

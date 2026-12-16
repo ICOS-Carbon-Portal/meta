@@ -35,6 +35,12 @@ object SparqlRoute:
 	val X_Cache_Status = "X-Cache-Status"
 	val RequestBodyTimeout = 30.seconds
 
+	// A POSTed body must be strict: the routes below may read it several times
+	// (as a cache key, as a form field, as plain text), but a streamed body can only be read once.
+	// Other methods do not use the body, so there is no point in waiting for it.
+	val strictPostEntity: Directive0 = extractRequest.tflatMap: req =>
+		if req._1.method == HttpMethods.POST then toStrictEntity(RequestBodyTimeout) else pass
+
 	val getClientIp: Directive1[Option[String]] = optionalHeaderValueByName(`X-Forwarded-For`.name)
 
 	val withPermissiveCorsHeader: Directive0 = optionalHeaderValueByType(Origin).tflatMap{
@@ -89,9 +95,7 @@ object SparqlRoute:
 							`Access-Control-Allow-Headers`(`Content-Type`.name, `Cache-Control`.name)
 						)(complete(StatusCodes.OK))
 					~
-					// The request body must be strict: the routes below may read it several times
-					// (as a cache key, as a form field, as plain text), but a streamed body can only be read once
-					toStrictEntity(RequestBodyTimeout):
+					strictPostEntity:
 						extractRequestContext: ctxt =>
 							//system.log.info(s"Got a SPARQL request with entity ${ctxt.request.entity}")
 							spCache.makeKey(ctxt).fold(bypass): key =>

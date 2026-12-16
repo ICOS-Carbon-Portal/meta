@@ -8,7 +8,7 @@ import io.sentry.Sentry
 import se.lu.nateko.cp.cpauth.core.ConfigLoader.appConfig
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.metaflow.MetaFlow
-import se.lu.nateko.cp.meta.rdfstore.{RdfStoreService, RemoteRdfStore}
+import se.lu.nateko.cp.meta.rdfstore.RemoteRdfStore
 import se.lu.nateko.cp.meta.routes.MainRoute
 
 import scala.concurrent.duration.DurationInt
@@ -28,10 +28,9 @@ object Main extends App with CpmetaJsonProtocol{
 	val store = new RemoteRdfStore(config.rdfStore)
 
 	val startup = for(
-		sparqlRoute <- RdfStoreService.start(config);
 		db <- metaFactory(store, config);
 		metaflow <- Future.fromTry(MetaFlow.initiate(db, config));
-		route = MainRoute(db, metaflow, sparqlRoute, config);
+		route = MainRoute(db, metaflow, config);
 		binding <- Http().newServerAt(config.httpBindInterface, config.port).bind(route)
 	) yield {
 		sys.addShutdownHook {

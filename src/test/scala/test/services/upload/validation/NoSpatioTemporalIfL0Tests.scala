@@ -16,21 +16,9 @@ import java.time.Instant
 
 class NoSpatioTemporalIfL0Tests extends AnyFunSpec:
 
-	private val validator: UploadValidator =
-		val f = classOf[sun.misc.Unsafe].getDeclaredField("theUnsafe")
-		f.setAccessible(true)
-		f.get(null).asInstanceOf[sun.misc.Unsafe]
-			.allocateInstance(classOf[UploadValidator]).asInstanceOf[UploadValidator]
-
-	private val method =
-		val m = classOf[UploadValidator].getDeclaredMethod(
-			"noSpatioTemporalIfL0", classOf[DataObjectDto], classOf[DataObjectSpec])
-		m.setAccessible(true)
-		m
-
 	private def check(dto: DataObjectDto, level: Int): Try[NotUsed] =
 		val spec = DataObjectSpec(null, null, null, null, null, level, null, None, Nil, None)
-		method.invoke(validator, dto, spec).asInstanceOf[Try[NotUsed]]
+		UploadValidator.noSpatioTemporalIfL0(dto, spec)
 
 	it("accepts a level 0 station time series"):
 		assert(check(dataObject, 0).isSuccess)

@@ -33,6 +33,7 @@ def userFail(msg: String) = Failure(new UploadUserErrorException(msg))
 def authFail(msg: String) = Failure(new UnauthorizedUploadException(msg))
 
 class UploadValidator(servers: DataObjectInstanceServers):
+	import UploadValidator.noSpatioTemporalIfL0
 	import servers.{ metaVocab, vocab, metaReader, lenses }
 	import RdfLens.{MetaConn, DobjConn, DocConn, CollConn, GlobConn}
 	given vf: ValueFactory = metaVocab.factory
@@ -102,11 +103,6 @@ class UploadValidator(servers: DataObjectInstanceServers):
 			_ <- validatePreviousCollectionVersion(coll.isNextVersionOf, hash)
 			_ <- scoped.validateDocumentation(coll.documentation.flattenToSeq)
 		yield NotUsed
-
-	private def noSpatioTemporalIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
-		if spec.dataLevel == 0 && meta.specificInfo.isLeft then
-			userFail("Level 0 data object cannot be spatio-temporal")
-		else ok
 
 	def getSubmitterConfig(dto: UploadDto)(using envri: Envri): Try[DataSubmitterConfig] =
 		ConfigLoader.submittersConfig.submitters(envri).get(dto.submitterId) match
@@ -401,3 +397,10 @@ class UploadValidator(servers: DataObjectInstanceServers):
 		.foldLeft(ok)(bothOk(_, _))
 
 end UploadValidator
+
+object UploadValidator:
+
+	private[validation] def noSpatioTemporalIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
+		if spec.dataLevel == 0 && meta.specificInfo.isLeft then
+			userFail("Level 0 data object cannot be spatio-temporal")
+		else ok

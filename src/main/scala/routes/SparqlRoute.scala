@@ -27,11 +27,13 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
 import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.duration.DurationInt
 import scala.util.Random
 
 object SparqlRoute:
 
 	val X_Cache_Status = "X-Cache-Status"
+	val RequestBodyTimeout = 30.seconds
 
 	val getClientIp: Directive1[Option[String]] = optionalHeaderValueByName(`X-Forwarded-For`.name)
 
@@ -87,14 +89,17 @@ object SparqlRoute:
 							`Access-Control-Allow-Headers`(`Content-Type`.name, `Cache-Control`.name)
 						)(complete(StatusCodes.OK))
 					~
-					extractRequestContext: ctxt =>
-						//system.log.info(s"Got a SPARQL request with entity ${ctxt.request.entity}")
-						spCache.makeKey(ctxt).fold(bypass): key =>
-							cacheStatus(key): (cacheStatusMessage, cacheProhibited) =>
-								respondWithHeader(RawHeader(X_Cache_Status, cacheStatusMessage)): _ =>
-									if cacheProhibited
-									then spCache.put(key, plainRoute(ctxt))
-									else spCache.apply(key, () => plainRoute(ctxt))
+					// The request body must be strict: the routes below may read it several times
+					// (as a cache key, as a form field, as plain text), but a streamed body can only be read once
+					toStrictEntity(RequestBodyTimeout):
+						extractRequestContext: ctxt =>
+							//system.log.info(s"Got a SPARQL request with entity ${ctxt.request.entity}")
+							spCache.makeKey(ctxt).fold(bypass): key =>
+								cacheStatus(key): (cacheStatusMessage, cacheProhibited) =>
+									respondWithHeader(RawHeader(X_Cache_Status, cacheStatusMessage)): _ =>
+										if cacheProhibited
+										then spCache.put(key, plainRoute(ctxt))
+										else spCache.apply(key, () => plainRoute(ctxt))
 	end apply
 
 	private val ensureNoEmptyOkResponseDueToTimeout: Directive0 = extractRequestContext.flatMap{ctxt =>

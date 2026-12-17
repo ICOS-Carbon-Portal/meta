@@ -22,10 +22,10 @@ final class RemoteRdfStore(config: RdfStoreConfig)(using system: ActorSystem) ex
 	private given ExecutionContext = system.dispatcher
 
 	/** The repository with the SPARQL magic index and derived metadata */
-	val repo: Repository = sparqlRepository(config.sparqlEndpoint)
+	val repo: Repository = sparqlRepository(config.sparqlEndpoint, SparqlStatsName)
 
 	/** The repository with only the stored statements; read-only */
-	val vanillaRepo: Repository = sparqlRepository(config.vanillaSparqlEndpoint)
+	val vanillaRepo: Repository = sparqlRepository(config.vanillaSparqlEndpoint, VanillaSparqlStatsName)
 
 	val derivedMetadata: DerivedMetadataSource = new DerivedMetadataSource:
 
@@ -45,8 +45,12 @@ final class RemoteRdfStore(config: RdfStoreConfig)(using system: ActorSystem) ex
 		Http().singleRequest(HttpRequest(HttpMethods.POST, endpoint.toString, entity = entity)).flatMap(bodyIfOk(endpoint))
 
 	override def close(): Unit =
-		repo.shutDown()
-		vanillaRepo.shutDown()
+		try
+			repo.shutDown()
+			vanillaRepo.shutDown()
+		finally
+			SparqlClientStats.unregister(SparqlStatsName)
+			SparqlClientStats.unregister(VanillaSparqlStatsName)
 
 end RemoteRdfStore
 
@@ -58,10 +62,20 @@ object RemoteRdfStore:
 	object StoreLikeValueFactory extends SimpleValueFactory:
 		override def createIRI(namespace: String, localName: String): IRI = createIRI(namespace + localName)
 
-	private def sparqlRepository(endpoint: URI): Repository =
+	private val SparqlStatsName = "sparql"
+	private val VanillaSparqlStatsName = "vanillaSparql"
+
+	private def sparqlRepository(endpoint: URI, statsName: String): Repository =
+		val stats = SparqlClientStats()
+		val sessionManager = SparqlClientStats.InstrumentedSessionManager(stats)
 		val repo = new SPARQLRepository(endpoint.toString, endpoint.toString):
 			override def getValueFactory: ValueFactory = StoreLikeValueFactory
+			// externally set session managers are not shut down by SPARQLRepository itself
+			override protected def shutDownInternal(): Unit =
+				try super.shutDownInternal() finally sessionManager.shutDown()
+		repo.setHttpClientSessionManager(sessionManager)
 		repo.enableQuadMode(true)
+		SparqlClientStats.register(statsName, stats)
 		repo.init()
 		repo
 

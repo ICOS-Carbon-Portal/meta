@@ -83,6 +83,59 @@ class SparqlClientStatsTests extends AnyFunSpec {
 		}
 	}
 
+	describe("SparqlClientStats purposes") {
+
+		def counts(stats: SparqlClientStats): Map[String, Long] =
+			stats.purposes.view.mapValues(_.getRequestCount).toMap
+
+		it("counts requests without a known caller as other") {
+			val stats = SparqlClientStats()
+			Try(runQuery(FakeHttpClient(Right(500)), stats))
+			assert(counts(stats) === Map("other" -> 1L))
+			assert(stats.purposes("other").getFailedRequestCount === 1)
+		}
+
+		it("takes the purpose from the classes of the calling code") {
+			val stats = SparqlClientStats()
+			se.lu.nateko.cp.meta.services.linkeddata.PurposeTestCaller(runQuery(FakeHttpClient(Right(200)), stats))
+			se.lu.nateko.cp.meta.metaflow.PurposeTestCaller(runQuery(FakeHttpClient(Right(200)), stats))
+			assert(counts(stats) === Map("landingPage" -> 1L, "metaflow" -> 1L))
+		}
+
+		it("prefers the earlier rule, wherever it is on the stack") {
+			val stats = SparqlClientStats()
+			se.lu.nateko.cp.meta.metaflow.PurposeTestCaller(
+				se.lu.nateko.cp.meta.services.linkeddata.PurposeTestCaller(runQuery(FakeHttpClient(Right(200)), stats))
+			)
+			assert(counts(stats) === Map("metaflow" -> 1L))
+		}
+
+		it("does not count code in services.upload shared with the landing pages as upload") {
+			val stats = SparqlClientStats()
+			se.lu.nateko.cp.meta.services.upload.PurposeTestCaller(runQuery(FakeHttpClient(Right(200)), stats))
+			se.lu.nateko.cp.meta.services.upload.PurposeTestCaller(
+				se.lu.nateko.cp.meta.services.linkeddata.PurposeTestCaller(runQuery(FakeHttpClient(Right(200)), stats))
+			)
+			assert(counts(stats) === Map("other" -> 1L, "landingPage" -> 1L))
+		}
+
+		it("is exposed over JMX, also for purposes that appear after registration") {
+			val stats = SparqlClientStats()
+			SparqlClientStats.register("test", stats)
+			try {
+				se.lu.nateko.cp.meta.metaflow.PurposeTestCaller(runQuery(FakeHttpClient(Right(200)), stats))
+				val on = ObjectName("se.lu.nateko.cp.meta:type=RdfStoreSparqlPurpose,client=test,purpose=metaflow")
+				val count = ManagementFactory.getPlatformMBeanServer.getAttribute(on, "RequestCount")
+				assert(count === 1L)
+			} finally {
+				SparqlClientStats.unregister("test")
+			}
+			val left = ManagementFactory.getPlatformMBeanServer
+				.queryNames(ObjectName("se.lu.nateko.cp.meta:type=RdfStoreSparqlPurpose,client=test,*"), null)
+			assert(left.isEmpty)
+		}
+	}
+
 	describe("SparqlClientStats.tallyOnThisThread") {
 
 		it("counts the requests of the current thread, including those of nested tallies") {

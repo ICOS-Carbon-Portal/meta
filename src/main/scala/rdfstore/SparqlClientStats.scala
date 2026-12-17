@@ -10,8 +10,10 @@ import org.apache.http.client.methods.CloseableHttpResponse
 import org.eclipse.rdf4j.http.client.SharedHttpClientSessionManager
 
 import java.lang.management.ManagementFactory
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.{AtomicLong, LongAdder}
 import javax.management.{ObjectName, StandardMBean}
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 /** JMX view of the HTTP requests made through RDF4J to a SPARQL endpoint of the RDF store */
@@ -26,12 +28,61 @@ trait SparqlClientStatsMBean {
 	def reset(): Unit
 }
 
+/** JMX view of the requests of one [[SparqlClientStats]] made for one purpose (see [[SparqlClientStats.purposeOfCaller]]) */
+trait SparqlPurposeStatsMBean {
+	def getRequestCount: Long
+	def getFailedRequestCount: Long
+	/** Total time until the response headers were received (body streaming not included) */
+	def getTotalTimeMillis: Long
+}
+
+final class SparqlPurposeStats extends SparqlPurposeStatsMBean {
+	private val requests = LongAdder()
+	private val failures = LongAdder()
+	private val totalNanos = LongAdder()
+
+	def getRequestCount: Long = requests.sum
+	def getFailedRequestCount: Long = failures.sum
+	def getTotalTimeMillis: Long = totalNanos.sum / 1_000_000
+
+	private[rdfstore] def add(nanos: Long, failed: Boolean): Unit = {
+		requests.increment()
+		if (failed) failures.increment()
+		totalNanos.add(nanos)
+	}
+
+	private[rdfstore] def reset(): Unit = {
+		requests.reset()
+		failures.reset()
+		totalNanos.reset()
+	}
+}
+
 final class SparqlClientStats extends SparqlClientStatsMBean {
 	private val requests = LongAdder()
 	private val failures = LongAdder()
 	private val active = AtomicLong()
 	private val totalNanos = LongAdder()
 	private val maxNanos = AtomicLong()
+	private val byPurpose = ConcurrentHashMap[String, SparqlPurposeStats]()
+	/** The name these stats are registered under over JMX, if they are; new purposes are registered under it too */
+	@volatile private var jmxName: String | Null = null
+
+	/** The stats of the requests per purpose, see [[SparqlClientStats.purposeOfCaller]] */
+	def purposes: Map[String, SparqlPurposeStats] = byPurpose.asScala.toMap
+
+	private def purposeStats(purpose: String): SparqlPurposeStats =
+		byPurpose.computeIfAbsent(purpose, p => {
+			val ps = SparqlPurposeStats()
+			val name = jmxName
+			if (name != null) SparqlClientStats.registerPurpose(name, p, ps)
+			ps
+		})
+
+	private[rdfstore] def setJmxName(name: String): Unit = synchronized {
+		jmxName = name
+		byPurpose.forEach((p, ps) => SparqlClientStats.registerPurpose(name, p, ps))
+	}
 
 	def getRequestCount: Long = requests.sum
 	def getFailedRequestCount: Long = failures.sum
@@ -49,9 +100,11 @@ final class SparqlClientStats extends SparqlClientStatsMBean {
 		failures.reset()
 		totalNanos.reset()
 		maxNanos.set(0)
+		byPurpose.values.forEach(_.reset())
 	}
 
 	def track[T](req: => T)(isFailure: T => Boolean): T = {
+		val purpose = SparqlClientStats.purposeOfCaller()
 		active.incrementAndGet()
 		val start = System.nanoTime()
 		var failed = true
@@ -66,6 +119,7 @@ final class SparqlClientStats extends SparqlClientStatsMBean {
 			if (failed) failures.increment()
 			totalNanos.add(elapsed)
 			maxNanos.accumulateAndGet(elapsed, (a, b) => math.max(a, b))
+			purposeStats(purpose).add(elapsed, failed)
 			SparqlClientStats.addToThreadTally(elapsed, failed)
 		}
 	}
@@ -123,21 +177,92 @@ object SparqlClientStats {
 		(res, tally.toTally)
 	}
 
+	private val MetaPackage = "se.lu.nateko.cp.meta."
+
+	/** Purposes of the requests, by the classes (prefixes of their names, within meta's package) whose code makes
+	  * them, directly or through other code. An earlier rule wins over a later one anywhere on the stack, e.g. a
+	  * metaflow run started by an upload is "metaflow", and the landing page code used by DoiService is "doi".
+	  */
+	private val PurposeRules: IndexedSeq[(String, String)] = IndexedSeq(
+		"metaflow." -> "metaflow",
+		"services.upload.DoiService" -> "doi",
+		"routes.DoiRoute" -> "doi",
+		// not all of services.upload: it has code shared with the landing pages and metaflows (StaticObjectReader,
+		// PageContentMarshalling), and the services.upload package of rdf-common has nothing but shared code
+		"services.upload.UploadService" -> "upload",
+		"services.upload.MetadataUpdater" -> "upload",
+		"services.upload.DataObjectInstanceServers" -> "upload",
+		"services.upload.validation." -> "upload",
+		"services.upload.completion." -> "upload",
+		"routes.UploadApiRoute" -> "upload",
+		"services.labeling." -> "labeling",
+		"routes.LabelingApiRoute" -> "labeling",
+		"routes.MetadataEntryRouting" -> "metadataEntry",
+		"onto." -> "metadataEntry",
+		"routes.SitemapRoute" -> "sitemap",
+		"routes.StaticRoute" -> "static",
+		"routes.AdminRouting" -> "admin",
+		"ingestion." -> "ingestion",
+		"services.linkeddata." -> "landingPage",
+		"services.metaexport." -> "landingPage",
+		"views." -> "landingPage",
+		"routes.LinkedDataRoute" -> "landingPage",
+		"routes.DtoDownloadRoute" -> "landingPage",
+	).map((prefix, purpose) => (MetaPackage + prefix, purpose))
+
+	val OtherPurpose = "other"
+
+	private val stackWalker = StackWalker.getInstance()
+
+	/** The purpose of a request made by the current thread, from the classes of the code on its stack (see
+	  * [[PurposeRules]]), or "other". RDF4J's SPARQLRepository sends the requests on the calling thread, and code
+	  * running in a Future still has the class whose code created it (a lambda's) on the stack.
+	  */
+	def purposeOfCaller(): String = {
+		val best: Int = stackWalker.walk[Int] { frames =>
+			var best = PurposeRules.length
+			val it = frames.iterator
+			while (best > 0 && it.hasNext) {
+				val cls = it.next().getClassName
+				if (cls.startsWith(MetaPackage)) {
+					val i = PurposeRules.indexWhere((prefix, _) => cls.startsWith(prefix))
+					if (i >= 0 && i < best) best = i
+				}
+			}
+			best
+		}
+		if (best < PurposeRules.length) PurposeRules(best)._2 else OtherPurpose
+	}
+
 	private def objectName(name: String) =
 		ObjectName(s"se.lu.nateko.cp.meta:type=RdfStoreSparqlClient,name=$name")
 
-	/** Registers the stats with the platform MBean server, replacing a previous registration of the same name */
-	def register(name: String, stats: SparqlClientStats): Unit = {
+	private def purposeObjectName(name: String, purpose: String) =
+		ObjectName(s"se.lu.nateko.cp.meta:type=RdfStoreSparqlPurpose,client=$name,purpose=$purpose")
+
+	private def registerBean[T](on: ObjectName, bean: T, iface: Class[T]): Unit = {
 		val server = ManagementFactory.getPlatformMBeanServer
-		val on = objectName(name)
 		if (server.isRegistered(on)) server.unregisterMBean(on)
-		server.registerMBean(StandardMBean(stats, classOf[SparqlClientStatsMBean]), on)
+		server.registerMBean(StandardMBean(bean, iface), on)
+	}
+
+	private def registerPurpose(name: String, purpose: String, stats: SparqlPurposeStats): Unit =
+		registerBean(purposeObjectName(name, purpose), stats, classOf[SparqlPurposeStatsMBean])
+
+	/** Registers the stats with the platform MBean server, replacing a previous registration of the same name. The
+	  * stats per purpose are registered as well, each one as soon as there is a request for it.
+	  */
+	def register(name: String, stats: SparqlClientStats): Unit = {
+		registerBean(objectName(name), stats, classOf[SparqlClientStatsMBean])
+		stats.setJmxName(name)
 	}
 
 	def unregister(name: String): Unit = {
 		val server = ManagementFactory.getPlatformMBeanServer
 		val on = objectName(name)
 		if (server.isRegistered(on)) server.unregisterMBean(on)
+		val purposes = ObjectName(s"se.lu.nateko.cp.meta:type=RdfStoreSparqlPurpose,client=$name,*")
+		server.queryNames(purposes, null).forEach(server.unregisterMBean)
 	}
 
 	/** Session manager for SPARQLRepository that keeps RDF4J's default HTTP client (and its lifecycle), but

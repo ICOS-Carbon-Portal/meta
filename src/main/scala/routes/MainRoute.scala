@@ -7,7 +7,7 @@ import akka.http.scaladsl.model.*
 import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.{ExceptionHandler, Route}
 import akka.stream.Materializer
-import io.sentry.{ScopeCallback, Sentry}
+import io.sentry.Sentry
 import se.lu.nateko.cp.meta.api.SparqlQuery
 import se.lu.nateko.cp.meta.core.data.{EnvriConfig, EnvriConfigs}
 import se.lu.nateko.cp.meta.metaflow.MetaFlow
@@ -21,17 +21,14 @@ import scala.concurrent.ExecutionContext
 object MainRoute {
 
 	def exceptionHandler(using envriConfigs: EnvriConfigs) = ExceptionHandler{
-		case ex => optionalHeaderValueByName("X-Request-ID"){ reqId =>
-			// the callback scope applies to this event only, so the id cannot leak to other events
-			val tagRequestId: ScopeCallback = scope => reqId.foreach(scope.nn.setTag("request_id", _))
-			Sentry.captureException(ex, tagRequestId)
+		case ex =>
+			Sentry.captureException(ex)
 			val extractEnvri = AuthenticationRouting.extractEnvriDirective
 			extractEnvri { implicit envri =>
 				given EnvriConfig = envriConfigs(envri)
 				given ToEntityMarshaller[Throwable] = errorMarshaller
 				complete(StatusCodes.InternalServerError -> ex)
 			}
-		}
 	}
 
 	def apply(db: MetaDb, metaFlow: MetaFlow, config: CpmetaConfig)(using sys: ActorSystem, ctxt: ExecutionContext): Route =

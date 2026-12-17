@@ -17,7 +17,6 @@ import se.lu.nateko.cp.meta.metaflow.MetaUploadService
 import se.lu.nateko.cp.meta.services.*
 import se.lu.nateko.cp.meta.services.upload.*
 import se.lu.nateko.cp.meta.{CpmetaJsonProtocol, ObjectUploadDto, StaticCollectionDto}
-import org.slf4j.LoggerFactory
 
 import java.net.URI
 import scala.collection.immutable.Seq
@@ -27,8 +26,6 @@ import scala.util.{Failure, Success, Try}
 import spray.json.{JsObject, JsonReader}
 
 object UploadApiRoute extends CpmetaJsonProtocol{
-
-	private val log = LoggerFactory.getLogger(getClass)
 
 	private val errHandler = ExceptionHandler{
 		case authErr: UnauthorizedUploadException =>

@@ -27,6 +27,12 @@ final class RemoteRdfStore(config: RdfStoreConfig)(using system: ActorSystem) ex
 	/** The repository with only the stored statements; read-only */
 	val vanillaRepo: Repository = sparqlRepository(config.vanillaSparqlEndpoint, VanillaSparqlStatsName)
 
+	/** Like `vanillaRepo`, for the metaflows (station metadata from the thematic centres). Their state reading makes
+	  * bursts of up to millions of requests, which this keeps on a client of their own: counted in separate stats,
+	  * and on their own connection pool, so that they do not hold up the other requests to the store.
+	  */
+	val metaflowRepo: Repository = sparqlRepository(config.vanillaSparqlEndpoint, MetaflowSparqlStatsName)
+
 	val derivedMetadata: DerivedMetadataSource = new DerivedMetadataSource:
 
 		def resolve(resources: Seq[URI]): Future[DerivedMetadataResponse] =
@@ -48,9 +54,11 @@ final class RemoteRdfStore(config: RdfStoreConfig)(using system: ActorSystem) ex
 		try
 			repo.shutDown()
 			vanillaRepo.shutDown()
+			metaflowRepo.shutDown()
 		finally
 			SparqlClientStats.unregister(SparqlStatsName)
 			SparqlClientStats.unregister(VanillaSparqlStatsName)
+			SparqlClientStats.unregister(MetaflowSparqlStatsName)
 
 end RemoteRdfStore
 
@@ -64,6 +72,7 @@ object RemoteRdfStore:
 
 	private val SparqlStatsName = "sparql"
 	private val VanillaSparqlStatsName = "vanillaSparql"
+	private val MetaflowSparqlStatsName = "metaflow"
 
 	private def sparqlRepository(endpoint: URI, statsName: String): Repository =
 		val stats = SparqlClientStats()

@@ -41,6 +41,8 @@ class MetaDb (
 	val magicRepo: Repository,
 	/** The repository with only the stored statements */
 	val vanillaRepo: Repository,
+	/** The repository with only the stored statements, for the metaflows (see RemoteRdfStore.metaflowRepo) */
+	val metaflowRepo: Repository,
 	val vanillaGlob: InstanceServer,
 	val vocab: CpVocab,
 	val metaVocab: CpmetaVocab,
@@ -52,6 +54,9 @@ class MetaDb (
 	val makeReadonlyDumpIndexAndCaches: String => Future[String],
 	val config: CpmetaConfig
 )(using Materializer, EnvriConfigs)(using system: ActorSystem) extends AutoCloseable:
+
+	/** The stored statements of all graphs, read through `metaflowRepo` */
+	val metaflowGlob: InstanceServer = new Rdf4jInstanceServer(metaflowRepo)
 
 	val uriSerializer: UriSerializer =
 		val stats = new StatisticsClient(config.statsClient, config.core.envriConfigs, new AkkaHttpClient)
@@ -157,7 +162,7 @@ class MetaDbFactory(using system: ActorSystem, mat: Materializer):
 
 			new MetaDb(
 				instanceServers, instOntos, uploadService, labelingService, fileService,
-				repo, store.vanillaRepo, vanillaGlob, vocab, metaVocab, lenses, metaReader,
+				repo, store.vanillaRepo, store.metaflowRepo, vanillaGlob, vocab, metaVocab, lenses, metaReader,
 				new ExternalObjFetcher(ExternalProviders(config.dataUploadService.externalProviders)),
 				DerivedMetadataClient(store.derivedMetadata),
 				store.makeReadonlyDumpIndexAndCaches, config

@@ -19,15 +19,18 @@ import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.core.data.EnvriResolver
 import se.lu.nateko.cp.meta.services.sparql.TupleExprCloner
 import se.lu.nateko.cp.meta.services.sparql.index.*
+import se.lu.nateko.cp.meta.services.sparql.index.Filter.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
+import se.lu.nateko.cp.meta.services.sparql.magic.CpIndex.ObjInfo
 import se.lu.nateko.cp.meta.services.sparql.magic.fusion.*
-import se.lu.nateko.cp.meta.services.sparql.magic.index.StatEntry
+import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData.StatEntry
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
 import scala.jdk.CollectionConverters.IteratorHasAsJava
 import scala.jdk.CollectionConverters.IteratorHasAsScala
 
 
-class CpEvaluationStrategyFactory(
+private[magic] class CpEvaluationStrategyFactory(
 	fedResolver: FederatedServiceResolver,
 	index: CpIndex,
 	enricher: StatementsEnricher,
@@ -157,7 +160,7 @@ class CpEvaluationStrategyFactory(
 
 	}
 
-	def qEvalStep(eval: BindingSet => Iterator[BindingSet]) = new QueryEvaluationStep{
+	private def qEvalStep(eval: BindingSet => Iterator[BindingSet]) = new QueryEvaluationStep{
 		override def evaluate(bindings: BindingSet) =
 			new CloseableIteratorIteration[BindingSet](eval(bindings).asJava)
 	}

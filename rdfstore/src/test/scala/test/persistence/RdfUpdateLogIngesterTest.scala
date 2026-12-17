@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.persistence
+package se.lu.nateko.cp.meta.persistence
 
 import scala.language.unsafeNulls
 
@@ -8,7 +8,6 @@ import org.eclipse.rdf4j.model.vocabulary.{OWL, RDF}
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.api.CloseableIterator
 import se.lu.nateko.cp.meta.instanceserver.RdfUpdate
-import se.lu.nateko.cp.meta.persistence.RdfUpdateLogIngester
 
 class RdfUpdateLogIngesterTest extends AnyFunSpec{
 

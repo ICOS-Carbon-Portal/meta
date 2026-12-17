@@ -8,7 +8,7 @@ import se.lu.nateko.cp.meta.services.sparql.index.{DataObjectFetch, Property}
 
 import scala.jdk.CollectionConverters.SeqHasAsJava
 
-class DataObjectFetchNode(
+private[magic] class DataObjectFetchNode(
 	val fetchRequest: DataObjectFetch,
 	val varNames: Map[Property, String]
 ) extends AbstractQueryModelNode with TupleExpr{

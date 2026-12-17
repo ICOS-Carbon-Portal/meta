@@ -392,10 +392,15 @@ The output will show the resulting changes. If `dryRun` is `true`, no actual cha
 ### Getting started with the back-end part
 
 - Set up a Docker container with PostgreSQL for RDF log (see the [infrastructure project](https://github.com/ICOS-Carbon-Portal/infrastructure?tab=readme-ov-file#rdflog))
-- Make a copy of `example.application.conf` file in the project root named `application.conf` and edit it to suit your environment. For some default config values, see `application.conf` in `src/main/resources/`. For deployment, make sure there is a relevant `application.conf` in the JVM's working directory.
-- Run sbt
-- In the sbt console, run `~reStart` for continuous local rebuilds and server restarts. Alternatively, if the development is done only in the front end part, running `~copyResources` is sufficient but much faster.
+- Copy `example.application.conf` to `application.conf` in the project root and edit it for your environment. Defaults are in `rdf-common/src/main/resources/application.conf`. In deployment, each JVM reads the `application.conf` in its working directory.
+- Open two sbt consoles in the project root. Run `rdfStore/reStart` in the first. Wait until `curl -fsS http://127.0.0.1:9095/health` succeeds, then run `reStart` for Meta in the second. If rdfstore restores a fresh storage directory from the RDF logs, verify the restore and restart rdfstore to enable writes.
+- Use `~reStart` in the Meta sbt console for continuous local rebuilds and restarts. For front-end changes, `~copyResources` is faster.
 
+### Deploying Meta and rdfstore
+
+`rdfStore/assembly` builds the `cpmeta_rdfstore` service artifact. `meta/assembly` builds the `cpmeta` artifact. On the shared host, use the same `cpmeta.rdfStore` address in both configurations. The application defaults to `127.0.0.1:9095`. Give rdfstore sole ownership of the RDF storage directory and start it before Meta.
+
+The split infrastructure playbooks target `test-fs4`, where the inventory currently sets `cpmeta_rdfstore_enable: false`. Enable rdfstore for that inventory before using the split deployment. With the flag disabled, `rdfstore.yml` refuses to deploy and the rdfstore role in `core.yml` can remove the service and its storage. The existing remote Caddy route needs a host-local proxy path to reach a loopback listener. Forward only public `/sparql` with the trusted client-address header and keep rdfstore's internal and admin routes private.
 
 ### Setting up authentication/authorization for the Handle.net client HandleNetClient
 Handle.net servers use two-way TLS.

@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql.magic.fusion
+package se.lu.nateko.cp.meta.services.sparql.magic.fusion
 
 import scala.language.unsafeNulls
 
@@ -8,8 +8,10 @@ import org.eclipse.rdf4j.sail.memory.model.MemValueFactory
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.services.sparql.index.*
+import se.lu.nateko.cp.meta.services.sparql.index.Filter.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
 import se.lu.nateko.cp.meta.services.sparql.magic.fusion.StatsFetchPatternSearch.GroupPattern
-import se.lu.nateko.cp.meta.services.sparql.magic.fusion.{DobjStatFusion, DofPatternFusion, DofPatternSearch, StatsFetchNode}
+import se.lu.nateko.cp.meta.services.sparql.magic.fusion.DofPatternFusion.DobjStatFusion
 
 class StatsFetchPatternSearchTests extends AnyFunSpec{
 	private val meta = new CpmetaVocab(new MemValueFactory)

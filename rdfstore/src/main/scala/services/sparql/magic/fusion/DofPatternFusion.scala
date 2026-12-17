@@ -8,33 +8,16 @@ import org.eclipse.rdf4j.query.algebra.{Extension, QueryModelNode, StatementPatt
 import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.services.sparql.index
 import se.lu.nateko.cp.meta.services.sparql.index.*
+import se.lu.nateko.cp.meta.services.sparql.index.Filter.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
 import se.lu.nateko.cp.meta.services.sparql.magic.fusion.StatsFetchPatternSearch.GroupPattern
 import se.lu.nateko.cp.meta.utils.rdf4j.*
 
+import DofPattern.*
 import DofPatternFusion.*
 import eu.icoscp.envri.Envri
 
-sealed trait FusionPattern
-case class DobjStatFusion(exprToFuse: Extension, node: StatsFetchNode) extends FusionPattern
-
-case class DobjListFusion(
-	fetch: DataObjectFetch,
-	exprsToFuse: Seq[TupleExpr],
-	propVars: Map[NamedVar, Property],
-	nonMagicQMNodes: Seq[QueryModelNode]
-) extends FusionPattern{
-	def essentiallyEqual(other: DobjListFusion): Boolean =
-		this.fetch == other.fetch &&
-		this.propVars == other.propVars &&
-		this.nonMagicNodeIds == other.nonMagicNodeIds
-
-	def isPureCpIndexQuery: Boolean = nonMagicQMNodes.isEmpty
-	def nonMagicNodeIds = nonMagicQMNodes.map(System.identityHashCode).toSet
-}
-
-final case class UniqueKeywordsFusion(bindingName: String, expression: TupleExpr, fusion: DobjListFusion) extends FusionPattern
-
-class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
+private[magic] class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
 
 	def findFusions(patt: DofPattern): Seq[FusionPattern] = patt match{
 		case DofPattern.Empty => Nil
@@ -142,7 +125,7 @@ class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
 					case optp: OptUriProperty => optp
 				}.distinct.toSeq
 			val envriFilter = envri.map(e => CategFilter(EnvriProp, Seq(e)))
-			val allFilts = And(categFilts ++ filts ++ reqProps.map(index.Exists(_)) ++ envriFilter).optimize
+			val allFilts = And(categFilts ++ filts ++ reqProps.map(index.Filter.Exists(_)) ++ envriFilter).optimize
 
 			val namedVarProps = varProps.collect:
 				case (nv: NamedVar, prop) => nv -> prop
@@ -233,10 +216,30 @@ class DofPatternFusion(meta: CpmetaVocab, envri: Option[Envri]){
 
 }
 
-object DofPatternFusion{
-	type PlainFusionRes = (Filter, Set[TupleExpr])
+private[magic] object DofPatternFusion{
+	sealed trait FusionPattern
+	case class DobjStatFusion(exprToFuse: Extension, node: StatsFetchNode) extends FusionPattern
+
+	case class DobjListFusion(
+		fetch: DataObjectFetch,
+		exprsToFuse: Seq[TupleExpr],
+		propVars: Map[NamedVar, Property],
+		nonMagicQMNodes: Seq[QueryModelNode]
+	) extends FusionPattern{
+		def essentiallyEqual(other: DobjListFusion): Boolean =
+			this.fetch == other.fetch &&
+			this.propVars == other.propVars &&
+			this.nonMagicNodeIds == other.nonMagicNodeIds
+
+		def isPureCpIndexQuery: Boolean = nonMagicQMNodes.isEmpty
+		private def nonMagicNodeIds = nonMagicQMNodes.map(System.identityHashCode).toSet
+	}
+
+	final case class UniqueKeywordsFusion(bindingName: String, expression: TupleExpr, fusion: DobjListFusion) extends FusionPattern
+
+	private type PlainFusionRes = (Filter, Set[TupleExpr])
 	type VarPropLookup = Map[QVar, Property]
-	type NamedVarPropLookup = Map[NamedVar, Property]
+	private type NamedVarPropLookup = Map[NamedVar, Property]
 
 	def unionVarProps(varProps: Seq[NamedVarPropLookup]): Option[NamedVarPropLookup] = varProps match{
 		case Nil => Some(Map.empty[NamedVar, Property])
@@ -251,7 +254,7 @@ object DofPatternFusion{
 		}
 	}
 
-	def getPropValueFilter(v: QVar, prop: Property, vvals: Map[QVar, ValueInfoPattern]): Option[(Filter, Set[TupleExpr])] = {
+	private def getPropValueFilter(v: QVar, prop: Property, vvals: Map[QVar, ValueInfoPattern]): Option[(Filter, Set[TupleExpr])] = {
 
 		val valsExprsOpt: Option[(Seq[Value], Set[TupleExpr])] = vvals.get(v).flatMap{vip =>
 			vip.vals.map(_.toSeq -> vip.providers.toSet)

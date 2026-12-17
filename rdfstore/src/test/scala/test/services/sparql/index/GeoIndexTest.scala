@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql.index
+package se.lu.nateko.cp.meta.services.sparql.index
 
 import scala.language.unsafeNulls
 
@@ -9,7 +9,8 @@ import org.locationtech.jts.io.geojson.GeoJsonReader
 import org.roaringbitmap.buffer.MutableRoaringBitmap
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.core.crypto.Md5Sum
-import se.lu.nateko.cp.meta.services.sparql.magic.{DataObjCov, DenseCluster, GeoEvent, GeoIndex, GeoLookup, JtsGeoFactory, SparseCluster}
+import se.lu.nateko.cp.meta.services.sparql.magic.{GeoIndex, GeoLookup, JtsGeoFactory}
+import se.lu.nateko.cp.meta.services.sparql.magic.GeoIndex.{DataObjCov, DenseCluster, GeoEvent, SparseCluster}
 
 import java.io.FileReader
 import scala.jdk.CollectionConverters.IterableHasAsScala

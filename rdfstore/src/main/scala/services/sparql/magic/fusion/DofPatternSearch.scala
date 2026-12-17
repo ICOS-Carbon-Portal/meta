@@ -10,10 +10,11 @@ import se.lu.nateko.cp.meta.utils.rdf4j.*
 
 import scala.jdk.CollectionConverters.IterableHasAsScala
 
+import DofPattern.*
 import DofPatternSearch.*
 import StatsFetchPatternSearch.*
 
-class DofPatternSearch(meta: CpmetaVocab){
+private[magic] class DofPatternSearch(meta: CpmetaVocab){
 
 	def find(e: TupleExpr): DofPattern = mergeProjectionPatterns(find0(e))
 
@@ -157,33 +158,32 @@ class DofPatternSearch(meta: CpmetaVocab){
 	}
 }
 
-final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
-object DistinctKeywordsExtension {
-	def unapply(expr: TupleExpr): Option[DistinctKeywordsExtension] = {
-		expr match {
-			case ext: Extension => findDistinctKeywordsBinding(ext).map(bindingName =>
-					DistinctKeywordsExtension(bindingName, ext)
-				)
-			case _ => None
+private[magic] object DofPatternSearch{
+	private final case class DistinctKeywordsExtension(bindingName: String, ext: Extension)
+	private object DistinctKeywordsExtension {
+		def unapply(expr: TupleExpr): Option[DistinctKeywordsExtension] = {
+			expr match {
+				case ext: Extension => findDistinctKeywordsBinding(ext).map(bindingName =>
+						DistinctKeywordsExtension(bindingName, ext)
+					)
+				case _ => None
+			}
+		}
+
+		private def findDistinctKeywordsBinding(ext: Extension): Option[String] = {
+			ext.getElements().asScala.headOption.flatMap(elem =>
+				elem.getExpr() match {
+					case f: FunctionCall if f.getURI() == "http://meta.icos-cp.eu/ontologies/cpmeta/distinct_keywords" => {
+						Some(elem.getName())
+					}
+					case _ =>
+						None
+				}
+			)
 		}
 	}
 
-	private def findDistinctKeywordsBinding(ext: Extension): Option[String] = {
-		ext.getElements().asScala.headOption.flatMap(elem =>
-			elem.getExpr() match {
-				case f: FunctionCall if f.getURI() == "http://meta.icos-cp.eu/ontologies/cpmeta/distinct_keywords" => {
-					Some(elem.getName())
-				}
-				case _ =>
-					None
-			}
-		)
-	}
-}
-
-object DofPatternSearch{
-
-	def mergeProjectionPatterns(patt: DofPattern): DofPattern = patt match{
+	private def mergeProjectionPatterns(patt: DofPattern): DofPattern = patt match{
 
 		case pdp @ ProjectionDofPattern(inner: ProjectionDofPattern, _, _, _, None) =>
 			mergeProjectionPatterns(pdp.copy(inner = DofPattern.Empty) join inner)

@@ -22,10 +22,6 @@ import java.time.format.DateTimeFormatter
 import java.time.{Instant, ZoneId}
 import scala.util.{Failure, Success, Try}
 
-enum RemoteCitation:
-	case NotApplicable
-	case Expected(error: Option[String])
-
 private class CitationInfo(
 	val pidUrl: Option[String],
 	val authors: Option[Seq[Agent]],
@@ -35,12 +31,12 @@ private class CitationInfo(
 	val citText: Option[String],
 )
 
-class CitationMaker(
+private[citation] class CitationMaker(
 	doiCiter: PlainDoiCiter,
 	vocab: CpVocab,
 	metaVocab: CpmetaVocab,
 	coreConf: MetaCoreConfig,
-	val externalObjs: ExternalObjFetcher
+	private val externalObjs: ExternalObjFetcher
 ) extends StaticObjectReferenceProvider:
 	private val log = LoggerFactory.getLogger(getClass())
 	import CitationMaker.*
@@ -51,7 +47,7 @@ class CitationMaker(
 
 	private def defaultTimezoneId(using envri: Envri): String = envriConfs(envri).defaultTimezoneId
 
-	val attrProvider = new AttributionProvider(vocab, metaVocab)
+	private val attrProvider = new AttributionProvider(vocab, metaVocab)
 
 	def getItemCitationInfo(item: CitableItem): References = item.references.copy(
 		citationString = doiEager(item, CitationStyle.HTML).flatten.flatMap(_.toOption),
@@ -329,7 +325,7 @@ class CitationMaker(
 
 end CitationMaker
 
-object CitationMaker:
+private[citation] object CitationMaker:
 
 	private[meta] def formatPersonName(person: Person): String =
 		require(person.firstName.replaceAll("(?U)\\s", "").nonEmpty, "Citation author must have a non-blank given name")

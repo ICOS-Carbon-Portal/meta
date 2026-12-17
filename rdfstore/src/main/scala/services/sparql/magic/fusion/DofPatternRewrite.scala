@@ -4,7 +4,11 @@ import scala.language.unsafeNulls
 
 import org.eclipse.rdf4j.query.algebra.{BinaryTupleOperator, Filter, Group, Order, SingletonSet, Slice, TupleExpr, UnaryTupleOperator, QueryModelNode}
 
-object DofPatternRewrite{
+import DofPattern.*
+import DofPatternFusion.*
+import QueryModelOps.*
+
+private[magic] object DofPatternRewrite{
 
 	def rewrite(queryTop: TupleExpr, fusions: Seq[FusionPattern]): Unit = fusions.foreach{
 		case UniqueKeywordsFusion(bindingName, expression, fusion) => {
@@ -47,7 +51,7 @@ object DofPatternRewrite{
 		None
 	}
 
-	def replaceNode(node: TupleExpr): Unit = node match{
+	private def replaceNode(node: TupleExpr): Unit = node match{
 		case slice: Slice => slice.setOffset(0)
 		case o: Order => replaceUnaryOp(o)
 		case g: Group => replaceUnaryOp(g)
@@ -61,7 +65,7 @@ object DofPatternRewrite{
 
 	private def replaceUnaryOp(op: UnaryTupleOperator): Unit = safelyReplace(op, op.getArg)
 
-	def safelyReplace(expr: TupleExpr, replacement: TupleExpr): Unit = {
+	private def safelyReplace(expr: TupleExpr, replacement: TupleExpr): Unit = {
 		val parent = expr.getParentNode
 		if(parent != null){
 			parent.replaceChildNode(expr, replacement)

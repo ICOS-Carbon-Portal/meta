@@ -53,7 +53,7 @@ extension (uri: Uri)
 
 extension [T](res: CloseableIteration[T])
 	def asPlainScalaIterator: Iterator[T] = new AbstractIterator[T]{
-		override def hasNext: Boolean = try res.hasNext() catch case _ => false
+		override def hasNext: Boolean = res.hasNext()
 
 		override def next(): T = res.next()
 	}

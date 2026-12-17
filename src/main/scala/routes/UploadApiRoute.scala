@@ -23,7 +23,8 @@ import java.net.URI
 import scala.collection.immutable.Seq
 import scala.concurrent.Future
 import scala.language.implicitConversions
-import scala.util.Try
+import scala.util.{Failure, Success, Try}
+import spray.json.{JsObject, JsonReader}
 
 object UploadApiRoute extends CpmetaJsonProtocol{
 
@@ -39,16 +40,7 @@ object UploadApiRoute extends CpmetaJsonProtocol{
 
 	private val replyWithErrorOnBadContent = handleRejections(
 		RejectionHandler.newBuilder().handleAll[MalformedRequestContentRejection]{ rejs =>
-			val msgs = rejs match{
-				case Seq(single) =>
-					single.message
-				case _ =>
-					rejs.zipWithIndex.map{
-						case (rej, i) => s"Alternative ${i+1}: ${rej.message}"
-					}
-					.mkString("Attempts to parse the request resulted in the following errors:\n", "\n", "")
-			}
-			complete(StatusCodes.BadRequest -> msgs)
+			complete(StatusCodes.BadRequest -> rejs.map(_.message).mkString("\n"))
 		}.result()
 	)
 
@@ -98,14 +90,10 @@ object UploadApiRoute extends CpmetaJsonProtocol{
 							optionalHeaderValueByName("X-Request-ID"){ reqId =>
 								reqId.foldLeft(log.atInfo())(_.addKeyValue("requestId", _))
 									.log(s"Metadata upload started")
-								replyWithErrorOnBadContent{
-									entity(as[ObjectUploadDto]){uploadMeta =>
-										reportAccessUri(service.registerUpload(uploadMeta, uploader))
-									} ~
-									entity(as[StaticCollectionDto]){collMeta =>
-										reportAccessUri(service.registerStaticCollection(collMeta, uploader))
-									}
-								}
+								uploadDto(
+									uploadMeta => reportAccessUri(service.registerUpload(uploadMeta, uploader)),
+									collMeta => reportAccessUri(service.registerStaticCollection(collMeta, uploader))
+								)
 							}
 						}
 					}
@@ -138,4 +126,22 @@ object UploadApiRoute extends CpmetaJsonProtocol{
 	end apply
 
 	def reportAccessUri(uriTry: Try[AccessUri]): Route = complete(uriTry.get.uri.toString)
+
+	private[meta] def uploadDto(
+		onObject: ObjectUploadDto => Route,
+		onCollection: StaticCollectionDto => Route
+	): Route = replyWithErrorOnBadContent:
+		entity(as[JsObject]): json =>
+			if json.fields.contains("hashSum") then
+				withParsed(json, "object")(onObject)
+			else if json.fields.contains("members") then
+				withParsed(json, "collection")(onCollection)
+			else complete(StatusCodes.BadRequest -> (
+				"Expected either data/document object metadata (with 'hashSum' property) or static collection metadata (with 'members' property)"
+			))
+
+	private def withParsed[T: JsonReader](json: JsObject, kind: String)(inner: T => Route): Route =
+		Try(json.convertTo[T]) match
+			case Success(dto) => inner(dto)
+			case Failure(err) => complete(StatusCodes.BadRequest -> s"Invalid $kind metadata: ${err.getMessage}")
 }

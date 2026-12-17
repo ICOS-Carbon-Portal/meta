@@ -12,6 +12,7 @@ import org.eclipse.rdf4j.http.client.SharedHttpClientSessionManager
 import java.lang.management.ManagementFactory
 import java.util.concurrent.atomic.{AtomicLong, LongAdder}
 import javax.management.{ObjectName, StandardMBean}
+import scala.util.Try
 
 /** JMX view of the HTTP requests made through RDF4J to a SPARQL endpoint of the RDF store */
 trait SparqlClientStatsMBean {
@@ -65,11 +66,62 @@ final class SparqlClientStats extends SparqlClientStatsMBean {
 			if (failed) failures.increment()
 			totalNanos.add(elapsed)
 			maxNanos.accumulateAndGet(elapsed, (a, b) => math.max(a, b))
+			SparqlClientStats.addToThreadTally(elapsed, failed)
 		}
 	}
 }
 
 object SparqlClientStats {
+
+	/** The requests counted by [[tallyOnThisThread]] */
+	final case class Tally(requests: Long, failedRequests: Long, totalNanos: Long) {
+		def totalMillis: Long = totalNanos / 1_000_000
+	}
+
+	private final class ThreadTally {
+		var requests = 0L
+		var failures = 0L
+		var nanos = 0L
+		def add(other: ThreadTally): Unit = {
+			requests += other.requests
+			failures += other.failures
+			nanos += other.nanos
+		}
+		def toTally = Tally(requests, failures, nanos)
+	}
+
+	private val threadTally = new ThreadLocal[ThreadTally | Null]
+
+	private def addToThreadTally(nanos: Long, failed: Boolean): Unit = {
+		val tally = threadTally.get
+		if (tally != null) {
+			tally.requests += 1
+			if (failed) tally.failures += 1
+			tally.nanos += nanos
+		}
+	}
+
+	/** Runs `body`, counting the requests that the current thread makes meanwhile through any instrumented client.
+	  * RDF4J's SPARQLRepository sends its requests on the calling thread (only the results are parsed in the
+	  * background), so this counts every request of synchronous code, also while other threads use the same
+	  * repositories. Requests from other threads that `body` starts are not counted. Tallies can be nested, the outer
+	  * one includes the inner one's requests.
+	  */
+	def tallyOnThisThread[T](body: => T): (Try[T], Tally) = {
+		val outer = threadTally.get
+		val tally = ThreadTally()
+		threadTally.set(tally)
+		val res =
+			try Try(body)
+			finally {
+				if (outer == null) threadTally.remove()
+				else {
+					threadTally.set(outer)
+					outer.add(tally)
+				}
+			}
+		(res, tally.toTally)
+	}
 
 	private def objectName(name: String) =
 		ObjectName(s"se.lu.nateko.cp.meta:type=RdfStoreSparqlClient,name=$name")

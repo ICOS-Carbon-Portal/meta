@@ -82,6 +82,55 @@ class SparqlClientStatsTests extends AnyFunSpec {
 			}
 		}
 	}
+
+	describe("SparqlClientStats.tallyOnThisThread") {
+
+		it("counts the requests of the current thread, including those of nested tallies") {
+			val stats = SparqlClientStats()
+			val (innerRes, outer) = SparqlClientStats.tallyOnThisThread {
+				runQuery(FakeHttpClient(Right(200)), stats)
+				SparqlClientStats.tallyOnThisThread(runQuery(FakeHttpClient(Right(500)), stats))._2
+			}
+			val inner = innerRes.get
+			assert(inner.requests === 1)
+			assert(inner.failedRequests === 1)
+			assert(outer.requests === 2)
+			assert(outer.failedRequests === 1)
+			assert(stats.getRequestCount === 2)
+		}
+
+		it("does not count the requests of other threads") {
+			val stats = SparqlClientStats()
+			val (_, tally) = SparqlClientStats.tallyOnThisThread {
+				val query: Runnable = () => runQuery(FakeHttpClient(Right(200)), stats)
+				val other = new Thread(query)
+				other.start()
+				other.join()
+			}
+			assert(stats.getRequestCount === 1)
+			assert(tally.requests === 0)
+		}
+
+		it("returns the error of the body, with the requests made until then") {
+			val stats = SparqlClientStats()
+			val (res, tally) = SparqlClientStats.tallyOnThisThread(
+				runQuery(FakeHttpClient(Left(IOException("connection refused"))), stats)
+			)
+			assert(res.isFailure)
+			assert(tally.requests >= 1)
+			assert(tally.failedRequests === tally.requests)
+		}
+
+		it("stops counting when the body is done") {
+			val stats = SparqlClientStats()
+			SparqlClientStats.tallyOnThisThread(runQuery(FakeHttpClient(Right(200)), stats))
+			val (_, outer) = SparqlClientStats.tallyOnThisThread {
+				SparqlClientStats.tallyOnThisThread(())
+				runQuery(FakeHttpClient(Right(200)), stats)
+			}
+			assert(outer.requests === 1)
+		}
+	}
 }
 
 object SparqlClientStatsTests {

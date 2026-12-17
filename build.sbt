@@ -178,7 +178,7 @@ lazy val meta = (project in file("."))
 			fetchGCMDKeywords
 		).value,
 		cpDeployPlaybook := "core.yml",
-		cpDeployPermittedInventories := Some(Seq("production", "staging", "cities")),
+		cpDeployPermittedInventories := Some(Seq("production", "sites", "icos-staging", "sites-staging", "cities-staging", "cities")),
 		cpDeployInfraBranch := "master",
 
 		assembly / fullClasspath := {

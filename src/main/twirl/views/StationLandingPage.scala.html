@@ -109,6 +109,7 @@
 				@detailedInformation
 			</div>
 			@fundingInformation(station.funding)
+			@stationEvents(otcSpecifics.toSeq.flatMap(_.events))
 			@staff(stExt)
 			@if(!webpageDetailsPresent) {
 				@if(station.fullCoverage.isDefined) {
@@ -372,6 +373,30 @@
 			@if(i > 0) {,}
 			@htmlProperty{Pictures}{<a href=@picture>Picture #@{i + 1}</a>}
 		}
+	}
+}
+
+@stationEvents(events: Seq[StationEvent]) = {
+	@if(events.nonEmpty){
+		<h2 class="fs-3 mt-5">Station events</h2>
+		<table class="table">
+			<thead>
+				<tr>
+					<th>Start date</th>
+					<th>End date</th>
+					<th>Description</th>
+				</tr>
+			</thead>
+			<tbody>
+				@for(event <- events){
+					<tr>
+						<td>@(event.start.fold("")(_.toString))</td>
+						<td>@(event.stop.fold("")(_.toString))</td>
+						<td>@event.description</td>
+					</tr>
+				}
+			</tbody>
+		</table>
 	}
 }
 

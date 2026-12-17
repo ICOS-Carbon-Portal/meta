@@ -1,0 +1,71 @@
+@prefix otc: <http://meta.icos-cp.eu/ontologies/otcmeta/> .
+@prefix r: <http://meta.icos-cp.eu/resources/otcmeta/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Sample OTC metadata-entry data for OtcMetaSourceTests.
+# Mixes the legacy instrument model (Instrument/Sensor + device -> Device)
+# with the new one (Sensor_Instance + is_an_instance_of_sensor -> Sensor_new).
+
+r: {
+
+	# ---------- organizations ----------
+	r:Acme a otc:CommercialCompany ; otc:hasName "Acme Instruments" .
+	r:Uni a otc:AcademicInstitution ; otc:hasName "Ocean University" .
+	r:FundOrg a otc:Funder ; otc:hasName "Funding Agency" .
+	r:GenOrg a otc:Organization ; otc:hasName "Generic Org" .
+
+	# ---------- stations and platforms ----------
+	# regular station ID
+	r:StA a otc:Station ; otc:hasName "Station A" ; otc:hasStationId "XX-SOOP-A" .
+	r:ShipA a otc:Ship ; otc:hasName "Ship A" .
+	r:pdA a otc:PlatformDeployment ; otc:ofPlatform r:ShipA ; otc:toStation r:StA ;
+		otc:hasStartTime "2019-01-01"^^xsd:date .
+
+	# station events (deliberately out of chronological order)
+	r:evA2 a otc:StationEvent ; otc:ofStation r:StA ; otc:hasEventDescription "Dry dock" ;
+		otc:hasStartTime "2022-01-10"^^xsd:date ; otc:hasEndTime "2022-02-20"^^xsd:date .
+	r:evA1 a otc:StationEvent ; otc:ofStation r:StA ; otc:hasEventDescription "Equilibrator replaced" ;
+		otc:hasStartTime "2021-05-01"^^xsd:date .
+
+	# only an alternative (OceanSITES) station ID
+	r:StB a otc:Station ; otc:hasName "Station B" ; otc:OceanSITES_ID "OS-B" .
+	r:BuoyB a otc:Mooring ; otc:hasName "Mooring B" .
+	r:pdB a otc:PlatformDeployment ; otc:ofPlatform r:BuoyB ; otc:toStation r:StB .
+
+	# no station ID at all: must not be synced
+	r:StC a otc:Station ; otc:hasName "Station C" .
+	r:BuoyC a otc:Mooring ; otc:hasName "Mooring C" .
+	r:pdC a otc:PlatformDeployment ; otc:ofPlatform r:BuoyC ; otc:toStation r:StC .
+
+	# platform deployment has ended: station is synced, instrument deployments to the platform are not
+	r:StD a otc:Station ; otc:hasName "Station D" ; otc:hasStationId "XX-FOS-D" .
+	r:ShipD a otc:Ship ; otc:hasName "Ship D" .
+	r:pdD a otc:PlatformDeployment ; otc:ofPlatform r:ShipD ; otc:toStation r:StD ;
+		otc:hasStartTime "2015-01-01"^^xsd:date ; otc:hasEndTime "2020-01-01"^^xsd:date .
+
+	# ---------- legacy instrument model ----------
+	r:DevX a otc:Device ; otc:hasModelName "Model X" ; otc:hasManufacturer r:Acme .
+
+	r:LegacyInstr a otc:Instrument ; otc:device r:DevX ;
+		otc:hasName "Legacy system" ; otc:hasSerialNumber "SN-1" .
+	r:LegacySensor a otc:Sensor ; otc:device r:DevX ; otc:hasOwner r:FundOrg .
+
+	r:idLegacy a otc:InstrumentDeployment ; otc:ofInstrument r:LegacyInstr ; otc:toPlatform r:ShipA ;
+		otc:hasStartTime "2021-01-01"^^xsd:date .
+	# sensor mounted on an instrument: makes the sensor a part of the instrument, not a station deployment
+	r:sdLegacy a otc:SensorDeployment ; otc:ofSensor r:LegacySensor ; otc:toInstrument r:LegacyInstr .
+
+	# ---------- new instrument model ----------
+	r:ModelY a otc:Sensor_new ; otc:hasName "Sensor Y" ; otc:hasManufacturer r:Acme .
+	r:ModelZ a otc:Sensor_new .
+
+	r:NewSensor a otc:Sensor_Instance ; otc:is_an_instance_of_sensor r:ModelY ;
+		otc:hasSerialNumber "SN-2" ; otc:hasOwner r:Uni .
+	r:sdNew a otc:SensorDeployment ; otc:ofSensor r:NewSensor ; otc:toInstrument r:BuoyB ;
+		otc:hasStartTime "2022-03-01"^^xsd:date ; otc:hasEndTime "2023-03-01"^^xsd:date .
+
+	r:SensorOnEndedPlatform a otc:Sensor_Instance ; otc:is_an_instance_of_sensor r:ModelY ; otc:hasOwner r:GenOrg .
+	r:sdEnded a otc:SensorDeployment ; otc:ofSensor r:SensorOnEndedPlatform ; otc:toInstrument r:ShipD .
+
+	r:BareSensor a otc:Sensor_Instance ; otc:is_an_instance_of_sensor r:ModelZ .
+}

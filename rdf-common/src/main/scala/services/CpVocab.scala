@@ -35,6 +35,7 @@ class CpVocab (val factory: ValueFactory)(using envriConfigs: EnvriConfigs) exte
 	def getMembership(membId: UriId)(using Envri): IRI = getRelative("memberships/", membId)
 
 	def getFunding(fundId: UriId)(using Envri): IRI = getRelative("fundings/", fundId)
+	def getStationEvent(eventId: UriId)(using Envri): IRI = getRelative("stationevents/", eventId)
 
 	def resourceUri(prefix: String, id: UriId)(using Envri): IRI = getRelative(prefix, id)
 

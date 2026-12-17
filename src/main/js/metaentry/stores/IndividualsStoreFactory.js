@@ -107,10 +107,11 @@ module.exports = function(Backend, selectTypeAction, selectIndividAction, select
 			if(this.selectedType !== newIndReq.type) return;
 
 			Backend.createIndividual(newIndReq.uri, newIndReq.type).then(
-				function(){
+				function(createdUri){
 					//TODO Revise the next two lines and the related data flow
 					self.fetchIndividuals(newIndReq.type);
-					selectIndividAction(newIndReq.uri); //will trigger both this store and the EditStore
+					//the backend normalizes the URI (accents, spaces), so select the one it actually created
+					selectIndividAction(createdUri || newIndReq.uri); //will trigger both this store and the EditStore
 				},
 				function(err){console.log(err);}
 			);
@@ -118,19 +119,23 @@ module.exports = function(Backend, selectTypeAction, selectIndividAction, select
 
 		deleteIndividual: function(indUri){
 			var self = this;
+			function removeFromList(){
+				self.state.individuals = _.filter(self.state.individuals, function(ind){
+					return ind.uri !== indUri;
+				});
+				//TODO Revise the next lines and the related data flow
+				if(self.state.selectedIndividual === indUri) {
+					self.state.selectedIndividual = null;
+					selectIndividAction(null);
+				} else self.publishState();
+				
+			}
 			Backend.deleteIndividual(indUri).then(
-				function(){
-					self.state.individuals = _.filter(self.state.individuals, function(ind){
-						return ind.uri !== indUri;
-					});
-					//TODO Revise the next lines and the related data flow
-					if(self.state.selectedIndividual === indUri) {
-						self.state.selectedIndividual = null;
-						selectIndividAction(null);
-					} else self.publishState();
-					
-				},
-				function(err){console.log(err);}
+				removeFromList,
+				function(err){
+					if(err && err.status === 404) removeFromList();
+					else console.log(err);
+				}
 			);
 		}
 

@@ -33,6 +33,7 @@ def userFail(msg: String) = Failure(new UploadUserErrorException(msg))
 def authFail(msg: String) = Failure(new UnauthorizedUploadException(msg))
 
 class UploadValidator(servers: DataObjectInstanceServers):
+	import UploadValidator.noSpatioTemporalIfL0
 	import servers.{ metaVocab, vocab, metaReader, lenses }
 	import RdfLens.{MetaConn, DobjConn, DocConn, CollConn, GlobConn}
 	given vf: ValueFactory = metaVocab.factory
@@ -65,10 +66,11 @@ class UploadValidator(servers: DataObjectInstanceServers):
 			amended <- for
 				_ <- scoped.validatePrevVers(meta)
 				_ <- scoped.validateLicence(meta)
+				_ <- scoped.validateDocumentation(scoped.documentationOf(meta))
 				_ <- scoped.growingIsGrowing(meta, spec, submConf)
 				_ <- validateActors(meta)
 				_ <- validateTemporalCoverage(meta, spec)
-				_ <- noProductionProvenanceIfL0(meta, spec)
+				_ <- noSpatioTemporalIfL0(meta, spec)
 				_ <- validateFormatsByFileExt(meta, spec)
 				amended0 <- validateSpatialCoverage(meta)
 				amended <- scoped.validateFileName(amended0)
@@ -99,13 +101,8 @@ class UploadValidator(servers: DataObjectInstanceServers):
 			_ <- userAuthorizedBySubmitter(submConf, uploader)
 			_ <- submitterAuthorizedByCollectionCreator(submConf, hash)
 			_ <- validatePreviousCollectionVersion(coll.isNextVersionOf, hash)
+			_ <- scoped.validateDocumentation(coll.documentation.flattenToSeq)
 		yield NotUsed
-
-	def noProductionProvenanceIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
-		if spec.dataLevel == 0 && meta.specificInfo.fold(
-			spTempMeta => true,
-			stationMeta => stationMeta.production.nonEmpty
-		) then userFail("Level 0 data object cannot contain production provenance") else ok
 
 	def getSubmitterConfig(dto: UploadDto)(using envri: Envri): Try[DataSubmitterConfig] =
 		ConfigLoader.submittersConfig.submitters(envri).get(dto.submitterId) match
@@ -400,3 +397,10 @@ class UploadValidator(servers: DataObjectInstanceServers):
 		.foldLeft(ok)(bothOk(_, _))
 
 end UploadValidator
+
+object UploadValidator:
+
+	private[validation] def noSpatioTemporalIfL0(meta: DataObjectDto, spec: DataObjectSpec): Try[NotUsed] =
+		if spec.dataLevel == 0 && meta.specificInfo.isLeft then
+			userFail("Level 0 data object cannot be spatio-temporal")
+		else ok

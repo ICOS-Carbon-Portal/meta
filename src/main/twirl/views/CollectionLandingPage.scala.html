@@ -34,7 +34,7 @@
 				}
 				@citations(coll.references, extras.remoteCitation)
 
-				@for(doc <- coll.documentation){
+				@for(doc <- coll.documentation.flattenToSeq){
 					@htmlProperty{Documentation}{
 					<span>
 						<a href=@{doc.res.getRawPath}>@{doc.name}</a>

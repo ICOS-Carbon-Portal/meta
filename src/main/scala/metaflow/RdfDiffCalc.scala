@@ -117,7 +117,14 @@ class RdfDiffCalc(rdfMaker: RdfMaker, rdfReader: RdfReader) {
 
 	private def statsDiff(from: Seq[Statement], to: Seq[Statement]): Seq[RdfUpdate] =
 		import RdfDiffBuilder.{Assertion, Retraction, WeakRetraction}
-		val (retractable, sticky) = from.partition(s => retractablePredicates.contains(s.getPredicate))
+		// station events are fully owned by the TC: their links and descriptions can be removed outright
+		val eventIris: Set[Value] = from.collect:
+			case s if s.getPredicate === rdfMaker.meta.hasStationEvent => s.getObject
+		.toSet
+		val (retractable, sticky) = from.partition: s =>
+			retractablePredicates.contains(s.getPredicate) ||
+			s.getPredicate === rdfMaker.meta.hasStationEvent ||
+			eventIris.contains(s.getSubject)
 		diffBuilder
 			.update(sticky, WeakRetraction) // sticky properties only removed when replaced
 			.update(retractable, Retraction) // retractable properties can be removed outright

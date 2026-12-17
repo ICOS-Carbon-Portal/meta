@@ -18,7 +18,7 @@ class CollectionPanel(covs: IndexedSeq[SpatialCoverage])(implicit bus: PubSubBus
 	private val collectionTitle = new TextInput("collectiontitle", notifyUpdate, "collection title")
 	private val collectionDescription = new DescriptionInput("collectiondescription", notifyUpdate)
 	private val collectionMembers = new NonEmptyUriListInput("collectionmembers", notifyUpdate)
-	private val collectionDoc = new HashOptInput("colldoc", notifyUpdate)
+	private val collectionDoc = new HashOptOneOrManyInput("colldoc", notifyUpdate)
 	private val spatialCovSelect = new GeoCoverageSelector(covs, "coll")
 
 	getElementById[html.Button]("rmCollGeoSelection").foreach: button =>

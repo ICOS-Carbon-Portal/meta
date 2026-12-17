@@ -34,7 +34,7 @@ export default {
 
 	createIndividual(uri, rdfType){
 		var url = ['createIndividual?uri=', encodeURIComponent(uri), '&typeUri=', encodeURIComponent(rdfType)].join('');
-		return ajax.postJson(url, {}); //dummy payload
+		return ajax.postJsonAndRead(url, {}); //dummy payload, resolves with the created URI
 	},
 
 	deleteIndividual(uri){

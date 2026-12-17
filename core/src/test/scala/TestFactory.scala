@@ -110,7 +110,8 @@ object TestFactory:
 			discontinued = discontinued,
 			operationalPeriod = None,
 			timeZoneOffset = None,
-			documentation = Nil
+			documentation = Nil,
+			events = Nil
 		)
 	)
 

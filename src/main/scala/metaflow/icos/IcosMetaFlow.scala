@@ -37,7 +37,7 @@ object IcosMetaFlow:
 
 		val cancellers = Seq(
 			startFlow(atcSource),
-			startFlow(OtcMetaSource(otcServer, sparql, log)),
+			startFlow(OtcMetaSource(otcServer, sparql, db.vocab, log)),
 			startFlow(EtcMetaSource(etcConf, db.vocab))
 		)
 

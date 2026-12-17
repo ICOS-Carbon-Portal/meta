@@ -29,13 +29,18 @@ function getJson(url){
 
 
 function postJson(url, payload){
+	return postJsonAndRead(url, payload).then(function(){});
+}
+
+// Same as postJson, but resolves with the response body as text
+function postJsonAndRead(url, payload){
 	return new Promise(function(resolve, reject){
 		var req = new XMLHttpRequest();
 		req.open('POST', url);
 		req.setRequestHeader('Content-Type', 'application/json;charset=UTF-8');
 		req.onreadystatechange = function(){
 			if (req.readyState === 4){
-				if(req.status === 200) resolve();
+				if(req.status === 200) resolve(req.responseText);
 				else reject(makeErrorReport(req));
 			}
 		};
@@ -87,6 +92,7 @@ function uploadFormData(url, formData){
 module.exports = {
 	getJson: getJson,
 	postJson: postJson,
+	postJsonAndRead: postJsonAndRead,
 	uploadFormData: uploadFormData
 };
 

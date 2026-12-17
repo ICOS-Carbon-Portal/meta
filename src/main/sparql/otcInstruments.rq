@@ -1,5 +1,6 @@
 PREFIX prov: <http://www.w3.org/ns/prov#>
 PREFIX cpmeta: <http://meta.icos-cp.eu/ontologies/cpmeta/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 prefix otc: <http://meta.icos-cp.eu/ontologies/otcmeta/>
 construct{
 	?acq cpmeta:wasPerformedWith ?icosI
@@ -10,13 +11,18 @@ from <http://meta.icos-cp.eu/resources/icos/>
 where{
 	?icosI a cpmeta:Instrument ; cpmeta:hasOtcId ?otcInstrId .
 	bind(iri(concat("http://meta.icos-cp.eu/resources/otcmeta/", ?otcInstrId)) as ?otcI)
-	?deployment otc:ofInstrument ?otcI ; otc:toPlatform ?otcPlatf .
+	{?deployment otc:ofInstrument ?otcI ; otc:toPlatform ?otcPlatf .}
+	union
+	{?deployment a otc:SensorDeployment ; otc:ofSensor ?otcI ; otc:toInstrument ?otcPlatf .}
 	?platfDepl otc:ofPlatform ?otcPlatf ; otc:toStation ?otcS .
 	bind(replace(str(?otcS), "http://meta.icos-cp.eu/resources/otcmeta/", "") as ?otcStationId)
 	?icosS a cpmeta:OS ; cpmeta:hasOtcId ?otcStationId .
 	?acq prov:wasAssociatedWith ?icosS ; a cpmeta:DataAcquisition ; prov:startedAtTime ?astart; prov:endedAtTime ?aend .
-	optional{?deployment otc:hasStartTime ?dstart}
-	filter(!bound(?dstart) || ?dstart < ?aend)
-	optional{?deployment otc:hasEndTime ?dend}
-	filter(!bound(?dend) || ?dend > ?astart)
+	# OTC deployment dates are xsd:date, acquisition times are xsd:dateTime; they are not comparable directly
+	optional{?deployment otc:hasStartTime ?dstartRaw}
+	bind(xsd:dateTime(concat(substr(str(?dstartRaw), 1, 10), "T00:00:00Z")) as ?dstart)
+	filter(!bound(?dstartRaw) || ?dstart < ?aend)
+	optional{?deployment otc:hasEndTime ?dendRaw}
+	bind(xsd:dateTime(concat(substr(str(?dendRaw), 1, 10), "T23:59:59Z")) as ?dend)
+	filter(!bound(?dendRaw) || ?dend > ?astart)
 }

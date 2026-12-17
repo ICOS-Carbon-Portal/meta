@@ -59,7 +59,7 @@ case class StaticCollectionDto(
 	description: Option[String],
 	isNextVersionOf: OptionalOneOrSeq[Sha256Sum],
 	preExistingDoi: Option[Doi],
-	documentation: Option[Sha256Sum],
+	documentation: OptionalOneOrSeq[Sha256Sum],
 	coverage: Option[GeoCoverage]
 ) extends UploadDto
 
@@ -96,7 +96,7 @@ case class DataProductionDto(
 	hostOrganization: Option[URI],
 	comment: Option[String],
 	sources: Option[Seq[Sha256Sum]],
-	documentation: Option[Sha256Sum],
+	documentation: OptionalOneOrSeq[Sha256Sum],
 	creationDate: Instant
 )
 

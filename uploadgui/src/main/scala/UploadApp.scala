@@ -59,7 +59,7 @@ object UploadApp {
 			gcmdKeywords <- gcmdKeywordsFut
 		) yield{
 			implicit val bus = new PubSubBus
-			new Form(subms, objSpecs, spatCovs, gcmdKeywords, upload _, createDoi _)
+			new Form(subms, objSpecs, spatCovs, gcmdKeywords, upload _, uri => createDoi(uri))
 		}
 
 		whenDone(formFut){ _ =>
@@ -92,21 +92,24 @@ object UploadApp {
 	}(dataURL => {
 		progressBar.hide()
 		val metaURL = new URI("https://" + envriConf.metaHost + dataURL.getPath())
-		val doiCreation = if(envri != Envri.SITES) " or create a draft DOI." else ""
-		showAlert(s"Success! <a class='alert-link' href='${metaURL}'>View metadata</a>$doiCreation", "alert alert-success")
+		showAlert(s"Success! <a class='alert-link' href='${metaURL}'>View metadata</a> or create a draft DOI.", "alert alert-success")
 		val createDoiButton = new Button("new-doi-button", () => createDoi(metaURL))
 		createDoiButton.enable()
 	})
 
-	private def createDoi(uri: URI): Unit = {
+	private def createDoi(uri: URI)(using envri: Envri): Unit = {
 		whenDone{
 			Backend.createDraftDoi(uri)
 		}(doi => {
-			showAlert(s"Draft DOI created: ${doi}. <a class='alert-link' target='_blank' href='https://doi.icos-cp.eu/doi/${doi}'>Edit or submit for publication</a>", "alert alert-success")
+			showAlert(s"Draft DOI created: ${doi}. <a class='alert-link' target='_blank' href='https://${doiAppHost}/doi/${doi}'>Edit or submit for publication</a>", "alert alert-success")
 		}).onComplete {
 				case _ => progressBar.hide()
 			}
 	}
+
+	private def doiAppHost(using envri: Envri): String = envri match
+		case Envri.SITES => "doi.fieldsites.se"
+		case _ => "doi.icos-cp.eu"
 
 	def whenDone[T](fut: Future[T])(cb: T => Unit): Future[T] = fut.andThen{
 		case Success(res) => cb(res)

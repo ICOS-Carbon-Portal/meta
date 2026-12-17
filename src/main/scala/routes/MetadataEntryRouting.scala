@@ -57,7 +57,7 @@ class MetadataEntryRouting(authRouting: AuthenticationRouting)(using envriConfig
 			} ~
 			pathSuffix("checkIfUriIsFree"){
 				parameter("uri"){ uriStr =>
-					complete(JsBoolean(!instOnto.hasIndividual(uriStr)))
+					complete(JsBoolean(instOnto.isUriFree(uriStr)))
 				}
 			} ~
 			pathSuffix("getRangeValues"){
@@ -83,17 +83,18 @@ class MetadataEntryRouting(authRouting: AuthenticationRouting)(using envriConfig
 				} ~
 				pathSuffix("createIndividual"){
 					parameters("uri", "typeUri"){ (uriStr, typeUriStr) =>
-						instOnto.createIndividual(uriStr, typeUriStr).get
-						complete(StatusCodes.OK)
+						val createdUri = instOnto.createIndividual(uriStr, typeUriStr).get
+						complete((StatusCodes.OK, createdUri))
 					} ~
 					complete((StatusCodes.BadRequest, "Please provide 'uri' and 'typeUri' URL parameters"))
 				} ~
 				pathSuffix("deleteIndividual"){
 					parameter("uri"){ uriStr =>
-						instOnto.deleteIndividual(uriStr).get
-						complete(StatusCodes.OK)
+						val result = instOnto.deleteIndividual(uriStr).get
+						if (result == 0) complete((StatusCodes.NotFound, "Could not find individual "+uriStr+". Check the URI and its encoding."))
+						else complete((StatusCodes.OK, "Deleted "+result+" statement(s) about "+uriStr))
 					} ~
-					complete((StatusCodes.BadRequest, "Please provide 'uri' and 'typeUri' URL parameters"))
+					complete((StatusCodes.BadRequest, "Please provide a 'uri' parameter"))
 				}
 			}
 		}

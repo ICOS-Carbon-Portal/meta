@@ -96,9 +96,6 @@ class CitationMaker(
 	end getCitationInfo
 
 
-	def getLicence(dobj: IRI)(using envri: Envri, conn: DobjConn | DocConn): Validated[Licence] =
-		getLicence(dobj, conn)
-
 	/** @param specConn the connection to read the specification of the object, and its project, through */
 	def getLicence(dobj: IRI, specConn: MetaConn)(using Envri, DobjConn | DocConn): Validated[Licence] =
 		for
@@ -163,11 +160,6 @@ class CitationMaker(
 
 	private def doiEager(item: CitableItem, style: CitationStyle): Option[Option[Try[String]]] =
 		item.doi.flatMap(Doi.parse(_).toOption).map(doiCiter.getCitationEager(_, style))
-
-	def extractDoiCitation(style: CitationStyle): PartialFunction[String, Option[String]] =
-		Function.unlift((s: String) => Doi.parse(s).toOption).andThen(
-			doi => doiCiter.getCitationEager(doi, style).flatMap(_.toOption)
-		)
 
 	private def getDoiMeta(item: CitableItem): Option[DoiMeta] =
 		for

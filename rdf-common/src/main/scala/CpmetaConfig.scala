@@ -175,7 +175,8 @@ case class RestheartConfig(baseUri: String, dbNames: Map[Envri, String]) {
 
 case class StatsClientConfig(downloadsUri: String, previews: RestheartConfig)
 
-case class SentryConfig(dsn: String)
+// environment tells which deployment an error comes from; Sentry calls it "production" when unset
+case class SentryConfig(dsn: String, environment: Option[String])
 
 case class CpmetaConfig(
 	port: Int,
@@ -249,7 +250,7 @@ object ConfigLoader extends CpmetaJsonProtocol:
 	given RootJsonFormat[CitationConfig] = jsonFormat4(CitationConfig.apply)
 	given RootJsonFormat[RestheartConfig] = jsonFormat2(RestheartConfig.apply)
 	given RootJsonFormat[StatsClientConfig] = jsonFormat2(StatsClientConfig.apply)
-	given RootJsonFormat[SentryConfig] = jsonFormat1(SentryConfig.apply)
+	given RootJsonFormat[SentryConfig] = jsonFormat2(SentryConfig.apply)
 
 	given RootJsonFormat[CpmetaConfig] = jsonFormat15(CpmetaConfig.apply)
 

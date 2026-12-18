@@ -76,10 +76,7 @@ class ProductionPanel(using bus: PubSubBus, envri: Envri) extends PanelSubform("
 }
 
 	private def onSpecSelected(spec: ObjSpec): Unit = spec.dataLevel match {
-		case 0 =>
-			if(creatorInput.isEmpty) productionSwitch.uncheck()
-			hide()
-		case 1 | 2 =>
+		case 0 | 1 | 2 =>
 			if(creatorInput.isEmpty) productionSwitch.uncheck()
 			productionSwitch.enable()
 			show()

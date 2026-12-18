@@ -12,11 +12,11 @@ import se.lu.nateko.cp.meta.utils.Validated
 
 import java.io.{BufferedInputStream, FileInputStream, InputStreamReader}
 import java.net.URI
-import java.nio.file.{Files, Path}
+import java.nio.file.Path
 import java.time.{Instant, LocalDate}
 import scala.util.Using
 
-import EtcMetaSource.{Lookup, lookUp, lookUpOrcid, dummyUri}
+import EtcMetaSource.{Lookup, lookUp, lookUpOrcid, dummyUri, labelFundings, funderCpId, funderTcIdStr}
 
 class AtcMetaSource(conf: MetaUploadConf)(using ActorSystem) extends FileDropMetaSource[ATC.type](conf):
 	import AtcMetaSource.*
@@ -162,7 +162,7 @@ object AtcMetaSource{
 			country <- demand(CountryCol).flatMap(parseCountryCode).optional;
 			orgIdOpt <- lookUp(StationInstIdCol).map(makeOrgId).optional;
 			tzOffset <- lookUp(TimeZoneCol).map(_.toInt).optional;
-			fundings = EtcMetaSource.labelFundings(fundingsMap.getOrElse(tcId, Nil), name)
+			fundings = labelFundings(fundingsMap.getOrElse(tcId, Nil), name)
 		) yield TcStation[A](
 			cpId = TcConf.stationId[A](UriId.escaped(stIdStr)),
 			tcId = makeId(tcId),
@@ -199,7 +199,7 @@ object AtcMetaSource{
 	}
 
 	def parseFundings(path: Path): Validated[FundingsMap] =
-		if !Files.exists(path) then Validated.ok(Map.empty)
+		if !path.toFile.exists then Validated.ok(Map.empty)
 		else
 			val fundingsV = parseFromCsv(path)(parseFunding).map(_.distinctBy(_._2.cpId).groupMap(_._1)(_._2))
 			if fundingsV.result.isDefined then fundingsV
@@ -217,18 +217,18 @@ object AtcMetaSource{
 			start <- lookUpParsed(FundStartCol, parseFundingDate(stationId, FundStartCol));
 			end <- lookUpParsed(FundEndCol, parseFundingDate(stationId, FundEndCol))
 		yield
-			val funderTcId = makeId(EtcMetaSource.funderTcIdStr(funderName))
+			val funderTcId = makeId(funderTcIdStr(funderName))
 			val funderOrg = Organization(UriResource(dummyUri, None, Nil), funderName, None, None, None)
-			val funder = TcFunder[A](EtcMetaSource.funderCpId(funderName), Some(funderTcId), Funder(funderOrg, None))
+			val funder = TcFunder[A](funderCpId(funderName), Some(funderTcId), Funder(funderOrg, None))
 			val idComps: Seq[String] = stationId +: grant.fold(
 				funderTcId.id +: Seq(start, end).flatten.map(_.toString)
 			)(Seq(_))
 			val cpId = UriId.escaped(idComps.mkString("_"))
 			val core = Funding(
-				self = UriResource(uri = dummyUri, label = None, comments = comment.toSeq), //label added with station info
-				awardNumber = grant,
-				awardTitle = title,
+				self = UriResource(dummyUri, None, comment.toSeq), //label added with station info
 				funder = funder.core,
+				awardTitle = title,
+				awardNumber = grant,
 				awardUrl = url,
 				start = start,
 				stop = end

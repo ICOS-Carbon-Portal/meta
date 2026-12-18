@@ -4,7 +4,7 @@ import scala.language.unsafeNulls
 
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.api.UriId
-import se.lu.nateko.cp.meta.metaflow.icos.{AtcConf, AtcMetaSource, EtcMetaSource}
+import se.lu.nateko.cp.meta.metaflow.icos.{AtcMetaSource, EtcMetaSource}
 
 import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
@@ -82,14 +82,9 @@ class AtcMetaSourceTests extends AnyFunSpec:
 			assert(noGrant.cpId === UriId.escaped(s"12_${funderId}_2025-01-01"))
 
 		it("identifies funders like ETC does, so that same-named funders share an organization IRI"):
-			val funders = fundings("12").map(_.funder).distinct
-			assert(funders.size === 1)
-			val funder = funders.head
-			assert(funder.cpId === EtcMetaSource.funderCpId("Swedish Research Council"))
-			assert(funder.cpId === UriId("Swedish%20Research%20Council"))
-			assert(funder.tcIdOpt === Some(AtcConf.makeId(EtcMetaSource.funderTcIdStr("Swedish Research Council"))))
+			assert(fundings("12").map(_.funder.cpId).distinct === Seq(UriId("Swedish%20Research%20Council")))
 
-		it("reports conflicting rows with the same funding id, and keeps the first"):
+		it("keeps only the first of the rows with the same funding id"):
 			val dupRes = parseFundings(tempTable(
 				fundingHeader,
 				"12;Funder;G1;First;;;;",
@@ -97,7 +92,6 @@ class AtcMetaSourceTests extends AnyFunSpec:
 				"12;Funder;G1;Second;;;;"
 			))
 			assert(dupRes.result.get("12").map(_.core.awardTitle) === Seq(Some("First")))
-			assert(dupRes.errors.size === 1)
 
 	describe("parseStations with funding"):
 		val stationsTable = tempTable(

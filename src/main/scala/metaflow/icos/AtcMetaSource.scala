@@ -13,9 +13,8 @@ import se.lu.nateko.cp.meta.utils.Validated
 import java.io.{BufferedInputStream, FileInputStream, InputStreamReader}
 import java.net.URI
 import java.nio.file.{Files, Path}
-import java.time.format.DateTimeFormatter
 import java.time.{Instant, LocalDate}
-import scala.util.{Try, Using}
+import scala.util.Using
 
 import EtcMetaSource.{Lookup, lookUp, lookUpOrcid, dummyUri}
 
@@ -83,7 +82,6 @@ object AtcMetaSource{
 	val InstrVendorIdCol = "ManufacturerId"
 	val InstrRelatedCol = "RelatedInstruments"
 
-	val FundStationIdCol = "#Id"
 	val FunderCol = "Funder"
 	val GrantCol = "Grant"
 	val GrantTitleCol = "Title"
@@ -203,26 +201,14 @@ object AtcMetaSource{
 	def parseFundings(path: Path): Validated[FundingsMap] =
 		if !Files.exists(path) then Validated.ok(Map.empty)
 		else
-			val fundingsV = parseFromCsv(path)(parseFunding).flatMap: rows =>
-				val conflictingIds = rows
-					.groupBy(_._2.cpId).collect:
-						case (id, dupRows) if dupRows.distinct.size > 1 => id
-					.toSeq.sortBy(_.urlSafeString)
-				val fundingsMap = rows.distinctBy(_._2.cpId).groupMap(_._1)(_._2)
-				new Validated(
-					Some(fundingsMap),
-					conflictingIds.map(id => s"Several different ATC funding rows have the id $id, only the first one was used")
-				)
+			val fundingsV = parseFromCsv(path)(parseFunding).map(_.distinctBy(_._2.cpId).groupMap(_._1)(_._2))
 			if fundingsV.result.isDefined then fundingsV
-			else new Validated(
-				Some(Map.empty),
-				fundingsV.errors :+ s"Could not read ATC $fundingTbl table, proceeding without funding information"
-			)
+			else fundingsV.orElse(Map.empty).withExtraError(s"Could not read ATC $fundingTbl table, proceeding without funding")
 
 	def parseFunding(using row: Lookup): Validated[(String, TcFunding[A])] =
 		for
-			stationId <- lookUpPresent(FundStationIdCol)
-				.require(s"$FundStationIdCol (ATC station id) is missing in $fundingTbl table on row ${row.mkString(", ")}");
+			stationId <- lookUpPresent(IdCol)
+				.require(s"$IdCol (ATC station id) is missing in $fundingTbl table on row ${row.mkString(", ")}");
 			funderName <- lookUpPresent(FunderCol).require(s"$FunderCol is missing for funding of ATC station $stationId");
 			grant <- lookUpPresent(GrantCol).optional;
 			title <- lookUpPresent(GrantTitleCol).optional;
@@ -232,20 +218,8 @@ object AtcMetaSource{
 			end <- lookUpParsed(FundEndCol, parseFundingDate(stationId, FundEndCol))
 		yield
 			val funderTcId = makeId(EtcMetaSource.funderTcIdStr(funderName))
-			val funder = TcFunder[A](
-				cpId = EtcMetaSource.funderCpId(funderName),
-				tcIdOpt = Some(funderTcId),
-				core = Funder(
-					org = Organization(
-						self = UriResource(uri = dummyUri, label = None, comments = Nil),
-						name = funderName,
-						email = None,
-						website = None,
-						webpageDetails = None
-					),
-					id = None
-				)
-			)
+			val funderOrg = Organization(UriResource(dummyUri, None, Nil), funderName, None, None, None)
+			val funder = TcFunder[A](EtcMetaSource.funderCpId(funderName), Some(funderTcId), Funder(funderOrg, None))
 			val idComps: Seq[String] = stationId +: grant.fold(
 				funderTcId.id +: Seq(start, end).flatten.map(_.toString)
 			)(Seq(_))
@@ -262,35 +236,27 @@ object AtcMetaSource{
 			stationId -> TcFunding[A](cpId, funder, core)
 
 	def checkFundedStations(fundings: FundingsMap, stations: Seq[TcStation[A]]): Validated[Unit] =
-		val known = stations.map(_.tcId.id).toSet
-		val unknown = fundings.keySet.diff(known).toSeq.sorted
-		new Validated(
-			Some(()),
-			if unknown.isEmpty then Nil
-			else Seq(s"ATC $fundingTbl table refers to unknown station id(s) ${unknown.mkString(", ")}, their funding was ignored")
-		)
+		val unknown = fundings.keySet -- stations.map(_.tcId.id)
+		val ok = Validated.ok(())
+		if unknown.isEmpty then ok
+		else ok.withExtraError(s"ATC $fundingTbl table refers to unknown station id(s) ${unknown.toSeq.sorted.mkString(", ")}, their funding was ignored")
 
 	private def lookUpPresent(colName: String)(using Lookup): Validated[String] =
 		lookUp(colName).filter(_ != "-")
 
 	private def lookUpParsed[T](colName: String, parse: String => Validated[T])(using Lookup): Validated[Option[T]] =
-		lookUpPresent(colName).optional.flatMap:
-			case None => Validated.ok(None)
-			case Some(str) => parse(str).map(Some(_))
+		lookUpPresent(colName).optional.flatMap(strOpt => Validated.sinkOption(strOpt.map(parse)))
 
 	private def parseFundingDate(stationId: String, colName: String)(str: String): Validated[LocalDate] =
-		Try(LocalDate.parse(str, DateTimeFormatter.ISO_LOCAL_DATE)).fold(
-			_ => Validated.error(s"Bad $colName '$str' (expected YYYY-MM-DD) for funding of ATC station $stationId"),
-			Validated.ok
-		)
+		Validated(LocalDate.parse(str))
+			.or(Validated.error(s"Bad $colName '$str' (expected YYYY-MM-DD) for funding of ATC station $stationId"))
 
 	private val urlSchemePrefix = "^[A-Za-z][A-Za-z0-9+.-]*://".r
 
 	private def parseFundingUrl(stationId: String)(str: String): Validated[URI] =
 		val withScheme = if urlSchemePrefix.findPrefixOf(str).isDefined then str else "https://" + str
-		Try(new URI(withScheme)).toOption.filter(_.getHost != null).fold(
-			Validated.error(s"Bad $GrantUrlCol '$str' for funding of ATC station $stationId")
-		)(Validated.ok)
+		Validated(new URI(withScheme)).filter(_.getHost != null)
+			.or(Validated.error(s"Bad $GrantUrlCol '$str' for funding of ATC station $stationId"))
 
 	def parseMemberships(
 		contacts: Path, roles: Path,

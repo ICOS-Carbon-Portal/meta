@@ -3,7 +3,8 @@ package se.lu.nateko.cp.meta.test.icos
 import scala.language.unsafeNulls
 
 import eu.icoscp.envri.Envri
-import org.eclipse.rdf4j.model.{Statement, ValueFactory}
+import org.eclipse.rdf4j.model.{IRI, Statement, Value, ValueFactory}
+import org.eclipse.rdf4j.model.vocabulary.RDF
 import org.scalatest.GivenWhenThen
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.api.{RdfLens, UriId}
@@ -332,21 +333,21 @@ class RdfDiffCalcTests extends AnyFunSpec with GivenWhenThen:
 		testState.tcServer.applyAll(testState.calc.calcDiff(atcSnapshot).result.get)()
 
 		val meta = testState.maker.meta
-		def subjects(pred: org.eclipse.rdf4j.model.IRI, obj: Option[org.eclipse.rdf4j.model.Value] = None) =
+		def subjects(pred: IRI, obj: Option[Value] = None): Set[String] =
 			val it = testState.tcServer.getStatements(None, Some(pred), obj)
 			try it.map(_.getSubject.stringValue).toSet finally it.close()
 
 		it("reuses the organization IRI of the same-named ETC funder") {
-			val funderIris = subjects(org.eclipse.rdf4j.model.vocabulary.RDF.TYPE, Some(meta.funderClass))
-			assert(funderIris === Set("http://test.icos.eu/resources/organizations/Swedish%20Research%20Council"))
-			assert(subjects(meta.hasEtcId).intersect(funderIris) === funderIris)
-			assert(subjects(meta.hasAtcId).intersect(funderIris) === funderIris)
+			val funderIri = "http://test.icos.eu/resources/organizations/Swedish%20Research%20Council"
+			assert(subjects(RDF.TYPE, Some(meta.funderClass)) === Set(funderIri))
+			assert(subjects(meta.hasEtcId).contains(funderIri))
+			assert(subjects(meta.hasAtcId).contains(funderIri))
 		}
 
 		it("is read back as funding of the ATC station, with the shared funder") {
 			val Seq(st) = testState.reader.getCurrentState[A].result.get.stations
-			assert(st.funding.map(_.cpId.urlSafeString).map(_.split('/').last) === Seq("43_VR2"))
-			assert(st.funding.map(_.funder.cpId.urlSafeString).map(_.split('/').last) === Seq("Swedish%20Research%20Council"))
+			assert(st.funding.map(_.cpId) === Seq(UriId("43_VR2")))
+			assert(st.funding.map(_.funder.cpId) === Seq(EtcMetaSource.funderCpId(funderName)))
 		}
 
 		it("is unaffected by an unchanged ATC snapshot") {

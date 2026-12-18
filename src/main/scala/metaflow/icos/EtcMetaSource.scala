@@ -350,7 +350,7 @@ object EtcMetaSource{
 		.sequence(lookups.map(lookUp(Vars.fundingOrgName)(using _)))
 		.map(
 			_.distinct.map{funderName =>
-				val cpId = UriId.escaped(funderName)
+				val cpId = funderCpId(funderName)
 				val org = Organization(
 					self = UriResource(vocab.getOrganization(cpId).toJava, None, Nil),
 					name = funderName,
@@ -360,11 +360,15 @@ object EtcMetaSource{
 				)
 				funderName -> TcFunder[ETC.type](
 					cpId = cpId,
-					tcIdOpt = Some(makeId(s"fund_${funderName.hashCode}")),
+					tcIdOpt = Some(makeId(funderTcIdStr(funderName))),
 					core = Funder(org, None)
 				)
 			}.toMap
 		)
+
+	def funderCpId(funderName: String): UriId = UriId.escaped(funderName)
+
+	def funderTcIdStr(funderName: String): String = s"fund_${funderName.hashCode}"
 
 	private def parseFundings(
 		lookups: Seq[Lookup], funders: Map[String, TcFunder[ETC.type]], vocab: CpVocab
@@ -478,11 +482,7 @@ object EtcMetaSource{
 		tzOffset <- lookUp(Vars.timeZoneOffset).map(_.toInt).optional;
 		networkNames <- lookUp(Vars.stationNetworks).optional
 	) yield {
-		val fundings = fundingsLookup.get(tcIdStr).getOrElse(Nil).map{orig =>
-			val label = orig.core.awardTitle.getOrElse("?") + " to " + name
-			val coreFunding = orig.core.copy(self = orig.core.self.copy(label = Some(label)))
-			orig.copy(core = coreFunding)
-		}
+		val fundings = labelFundings(fundingsLookup.get(tcIdStr).getOrElse(Nil), name)
 
 		TcStation[E](
 			cpId = TcVocab.etcStationUriId(etcStationId),
@@ -526,6 +526,13 @@ object EtcMetaSource{
 			)
 		)
 	}
+
+
+	def labelFundings[T <: TC](fundings: Seq[TcFunding[T]], stationName: String): Seq[TcFunding[T]] =
+		fundings.map: orig =>
+			val label = orig.core.awardTitle.getOrElse("?") + " to " + stationName
+			val coreFunding = orig.core.copy(self = orig.core.self.copy(label = Some(label)))
+			orig.copy(core = coreFunding)
 
 
 	private def getMembership(

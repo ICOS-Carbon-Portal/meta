@@ -3,14 +3,15 @@ package se.lu.nateko.cp.meta.test.icos
 import scala.language.unsafeNulls
 
 import eu.icoscp.envri.Envri
-import org.eclipse.rdf4j.model.{Statement, ValueFactory}
+import org.eclipse.rdf4j.model.{IRI, Statement, Value, ValueFactory}
+import org.eclipse.rdf4j.model.vocabulary.RDF
 import org.scalatest.GivenWhenThen
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.api.{RdfLens, UriId}
 import se.lu.nateko.cp.meta.core.data.*
 import se.lu.nateko.cp.meta.instanceserver.{InstanceServer, Rdf4jInstanceServer}
 import se.lu.nateko.cp.meta.metaflow.*
-import se.lu.nateko.cp.meta.metaflow.icos.{ATC, ETC, OTC, AtcConf, EtcConf, OtcConf}
+import se.lu.nateko.cp.meta.metaflow.icos.{ATC, ETC, OTC, AtcConf, EtcConf, OtcConf, AtcMetaSource, EtcMetaSource}
 import se.lu.nateko.cp.meta.services.upload.DobjMetaReader
 import se.lu.nateko.cp.meta.services.{CpVocab, CpmetaVocab}
 import se.lu.nateko.cp.meta.utils.rdf4j.{Loading, toJava, toRdf}
@@ -299,6 +300,58 @@ class RdfDiffCalcTests extends AnyFunSpec with GivenWhenThen:
 
 		it("is unaffected by an unchanged snapshot") {
 			val diff = testState.calc.calcDiff(snapshot)
+			assert(diff.errors.isEmpty)
+			assert(diff.result.get.isEmpty)
+		}
+	}
+
+	describe("ATC station funding from a funder that ETC already described") {
+		type E = ETC.type
+		val testState: TestState = init(Nil, _ => Nil)
+		val funderName = "Swedish Research Council"
+
+		val etcFunder = TcFunder[E](
+			cpId = EtcMetaSource.funderCpId(funderName),
+			tcIdOpt = Some(EtcConf.makeId(EtcMetaSource.funderTcIdStr(funderName))),
+			core = Funder(Organization(UriResource(new URI("http://dummy"), None, Nil), funderName, None, None, None), None)
+		)
+		val etcFunding = TcFunding[E](
+			cpId = UriId("107_VR1"),
+			funder = etcFunder,
+			core = Funding(UriResource(new URI("http://dummy"), None, Nil), etcFunder.core, None, Some("VR1"), None, None, None)
+		)
+		val etcSnapshot = new TcState[E](
+			stations = Seq(make[TcStation[E]].copy(funding = Seq(etcFunding))), networks = Nil, roles = Nil, instruments = Nil
+		)
+		testState.tcServer.applyAll(testState.calc.calcDiff(etcSnapshot).result.get)()
+
+		val (_, atcFunding) = AtcMetaSource
+			.parseFunding(using Map("#Id" -> "43", "Funder" -> funderName, "Grant" -> "VR2", "Title" -> "-"))
+			.result.get
+		val atcInit = atcInitSnap(jane)
+		val atcSnapshot = new TcState[A](atcInit.stations.map(_.copy(funding = Seq(atcFunding))), Nil, atcInit.roles, Nil)
+		testState.tcServer.applyAll(testState.calc.calcDiff(atcSnapshot).result.get)()
+
+		val meta = testState.maker.meta
+		def subjects(pred: IRI, obj: Option[Value] = None): Set[String] =
+			val it = testState.tcServer.getStatements(None, Some(pred), obj)
+			try it.map(_.getSubject.stringValue).toSet finally it.close()
+
+		it("reuses the organization IRI of the same-named ETC funder") {
+			val funderIri = "http://test.icos.eu/resources/organizations/Swedish%20Research%20Council"
+			assert(subjects(RDF.TYPE, Some(meta.funderClass)) === Set(funderIri))
+			assert(subjects(meta.hasEtcId).contains(funderIri))
+			assert(subjects(meta.hasAtcId).contains(funderIri))
+		}
+
+		it("is read back as funding of the ATC station, with the shared funder") {
+			val Seq(st) = testState.reader.getCurrentState[A].result.get.stations
+			assert(st.funding.map(_.cpId) === Seq(UriId("43_VR2")))
+			assert(st.funding.map(_.funder.cpId) === Seq(EtcMetaSource.funderCpId(funderName)))
+		}
+
+		it("is unaffected by an unchanged ATC snapshot") {
+			val diff = testState.calc.calcDiff(atcSnapshot)
 			assert(diff.errors.isEmpty)
 			assert(diff.result.get.isEmpty)
 		}

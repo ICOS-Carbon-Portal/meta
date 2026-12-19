@@ -32,7 +32,7 @@ import se.lu.nateko.cp.meta.test.TestConfig
 import java.net.URI
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
-import scala.util.{Try, Using}
+import scala.util.{Failure, Try, Using}
 
 /**
  * Characterizes the HTTP behavior of the URI serializer: content negotiation, status codes and the
@@ -56,6 +56,29 @@ import scala.util.{Try, Using}
 class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 
 	private val repo = Fixture.createRepo()
+
+	private val testDoi = "10.18160/TEST-DOI"
+
+	/** A DOI citer whose eager lookups of a citation all give the same answer, and that has no DOI metadata yet */
+	private def doiCiterStub(citation: Option[Try[String]]): PlainDoiCiter = new PlainDoiCiter {
+		def getCitationEager(doi: Doi, style: CitationStyle): Option[Try[String]] = citation
+		def getDoiEager(doi: Doi): Option[Try[DoiMeta]] = None
+	}
+
+	/** A fresh copy of the fixture in which the time series data object has a DOI; the caller must shut it down */
+	private def repoWithDoi(): Repository = {
+		val doiRepo = Fixture.createRepo()
+		val factory = doiRepo.getValueFactory
+		Using.resource(doiRepo.getConnection()) { conn =>
+			conn.add(
+				factory.createIRI(Fixture.timeSeriesObject.toString),
+				CpmetaVocab(factory).hasDoi,
+				factory.createLiteral(testDoi),
+				factory.createIRI("http://meta.icos-cp.eu/resources/tscsv/")
+			)
+		}
+		doiRepo
+	}
 
 	override def afterAll(): Unit = {
 		repo.shutDown()
@@ -166,6 +189,22 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 			assert(propertyLink(page, "Instrument") === RenderedLink("Test instrument", "/resources/instruments/TST_1"))
 			assert(sectionHeadings(page).contains("Acquisition"))
 			assert(sectionHeadings(page).contains("Technical information"))
+		}
+
+		it("tells that the citation is being fetched while the DOI citation has not been fetched yet") {
+			val doiRepo = repoWithDoi()
+			try {
+				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, doiRepo, doiCiterStub(None))
+				assert(propertyText(page, "Citation") === "Fetching... try refreshing the page in a few seconds")
+			} finally doiRepo.shutDown()
+		}
+
+		it("renders the error of fetching the DOI citation") {
+			val doiRepo = repoWithDoi()
+			try {
+				val (page, _) = renderLandingPage(Fixture.timeSeriesObject, doiRepo, doiCiterStub(Some(Failure(RuntimeException("DataCite is down")))))
+				assert(propertyText(page, "Citation") === "Error fetching DOI citation: DataCite is down")
+			} finally doiRepo.shutDown()
 		}
 
 		it("renders the previewable variables of the data object landing page") {
@@ -774,14 +813,14 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	}
 
 	/** Serves the URI from a fresh counting view of the fixture, so the counts cover this route only. */
-	private def serialize(uri: Uri, store: Repository = repo): (Route, () => QueryCounts) = {
+	private def serialize(uri: Uri, store: Repository = repo, citationClient: PlainDoiCiter = doiCiter): (Route, () => QueryCounts) = {
 		val countingRepo = CountingRepository(store)
 		val serializer = new Rdf4jUriSerializer(
 			countingRepo,
 			CpVocab(countingRepo.getValueFactory),
 			CpmetaVocab(countingRepo.getValueFactory),
 			lenses,
-			doiCiter,
+			citationClient,
 			externalObjs,
 			config,
 			statisticsProvider
@@ -833,8 +872,8 @@ class UriSerializerTests extends AnyFunSpec with ScalatestRouteTest {
 	}
 
 	/** Renders the page as HTML. */
-	private def renderLandingPage(uri: Uri, store: Repository = repo): (Document, QueryCounts) = {
-		val (route, getCounts) = serialize(uri, store)
+	private def renderLandingPage(uri: Uri, store: Repository = repo, citationClient: PlainDoiCiter = doiCiter): (Document, QueryCounts) = {
+		val (route, getCounts) = serialize(uri, store, citationClient)
 		val page = Get() ~> Accept(MediaTypes.`text/html`) ~> route ~> check {
 			val body = responseAs[String]
 			assert(status === StatusCodes.OK, body)

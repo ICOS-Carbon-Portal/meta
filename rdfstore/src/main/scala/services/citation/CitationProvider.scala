@@ -43,27 +43,13 @@ class CitationProvider(
 
 	val metaReader = StaticObjectReader(vocab, metaVocab, lenses, pidFactory, citer)
 
-	def getCitation(res: Resource): Option[String] = server.access: conn ?=>
-		given GlobConn = RdfLens.global(using conn)
-		getDoiCitation(res).orElse:
-			getCitableItem(res).flatMap(_.references.citationString)
+	// citation and licence are taken from the references, to stay consistent with the landing pages
+	def getCitation(res: Resource): Option[String] = getReferences(res).flatMap(_.citationString)
 
 	def getReferences(res: Resource): Option[References] = server.access:
 		getCitableItem(res)(using RdfLens.global).map(_.references)
 
-	def getLicence(res: Resource): Option[Licence] = server.access: conn ?=>
-		for
-			iri <- toIRI(res)
-			given Envri <- inferObjectEnvri(iri).orElse(inferCollEnvri(iri))
-			given GlobConn = RdfLens.global(using conn)
-			lic <- citer.getLicence(iri).result
-		yield lic
-
-	private def getDoiCitation(res: Resource)(using GlobConn): Option[String] = toIRI(res).flatMap{iri =>
-		getStringValues(iri, metaVocab.hasDoi).headOption
-			.collect{ citer.extractDoiCitation(CitationStyle.HTML) }
-			.flatten
-	}
+	def getLicence(res: Resource): Option[Licence] = getReferences(res).flatMap(_.licence)
 
 	private def getCitableItem(res: Resource)(using GlobConn): Option[CitableItem] = toIRI(res).flatMap: iri =>
 		if

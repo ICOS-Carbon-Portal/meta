@@ -116,7 +116,11 @@ object SparqlRoute:
 
 		headFut
 			.map: head =>
-				val data = if head.size < peekN then Source(head) else Source(head).concat(
+				val data = if head.size < peekN then {
+					// Sink.queue keeps its terminal signal until pulled or cancelled.
+					tailQueue.cancel()
+					Source(head)
+				} else Source(head).concat(
 					Source.unfoldResourceAsync(
 						() =>
 							Future.successful(tailQueue),
@@ -132,8 +136,10 @@ object SparqlRoute:
 				resp.withEntity(HttpEntity(resp.entity.contentType, data))
 			.recover:
 				case _: CancellationException =>
+					tailQueue.cancel()
 					HttpResponse(StatusCodes.BadRequest, entity = "SPARQL execution timeout")
 				case err: Throwable =>
+					tailQueue.cancel()
 					HttpResponse(StatusCodes.InternalServerError, entity = err.getMessage + "\n" + getStackTrace(err))
 
 

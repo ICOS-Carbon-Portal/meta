@@ -2,7 +2,7 @@ package se.lu.nateko.cp.meta.services.citation
 
 import se.lu.nateko.cp.meta.core.data.*
 
-class StructuredCitations(
+private[citation] class StructuredCitations(
 	obj: StaticObject,
 	citInfo: CitationInfo,
 	keywords: Option[IndexedSeq[String]],

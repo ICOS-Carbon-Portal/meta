@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql
+package se.lu.nateko.cp.meta.services.sparql
 
 import scala.language.unsafeNulls
 
@@ -15,8 +15,9 @@ import org.eclipse.rdf4j.repository.{Repository, RepositoryConnection}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funspec.AnyFunSpec
 import se.lu.nateko.cp.meta.SparqlServerConfig
-import se.lu.nateko.cp.meta.api.SparqlQuery
-import se.lu.nateko.cp.meta.services.sparql.Rdf4jSparqlServer
+import se.lu.nateko.cp.meta.api.SparqlRequest
+import se.lu.nateko.cp.meta.rdfstore.Quota
+import se.lu.nateko.cp.meta.services.CpmetaVocab
 import se.lu.nateko.cp.meta.services.sparql.magic.{CpEnrichedTripleSource, StatementsEnricher}
 
 import java.lang.reflect.Proxy
@@ -71,7 +72,7 @@ class Rdf4jSparqlServerTimeoutTests extends AnyFunSpec with BeforeAndAfterAll {
 		 * the store is shut down underneath it (seen in the test suite as a SIGSEGV on exit).
 		 */
 		it("stops a cancelled query in the middle of a long triple store scan") {
-			val tripleSrc = CpEnrichedTripleSource(SlowTripleSource(nStatements = 10000), StatementsEnricher(null))
+			val tripleSrc = CpEnrichedTripleSource(SlowTripleSource(nStatements = 10000), StatementsEnricher(null, CpmetaVocab(SimpleValueFactory.getInstance())))
 			val result = FakeLmdbResult(() => {
 				val statements = tripleSrc.getStatements(null, null, null)
 				try {
@@ -147,7 +148,7 @@ class Rdf4jSparqlServerTimeoutTests extends AnyFunSpec with BeforeAndAfterAll {
 	private def runTimingOutQuery(server: Rdf4jSparqlServer) = Await.ready(startQuery(server), 10.seconds)
 
 	private def startQuery(server: Rdf4jSparqlServer) = {
-		val query = SparqlQuery("select * where {?s ?p ?o}", Some("124.243.154.220"))
+		val query = SparqlRequest("select * where {?s ?p ?o}", Quota.PerClient("124.243.154.220"))
 		val marshallings = Await.result(server.marshaller(query)(system.dispatcher), 5.seconds)
 		val response = marshallings.collectFirst {
 			case m: Marshalling.WithFixedContentType[HttpResponse @unchecked] => m.marshal()

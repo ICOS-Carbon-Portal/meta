@@ -5,13 +5,16 @@ import scala.language.unsafeNulls
 import org.eclipse.rdf4j.model.IRI
 import org.roaringbitmap.buffer.{BufferFastAggregation, ImmutableRoaringBitmap, MutableRoaringBitmap}
 import se.lu.nateko.cp.meta.services.sparql.index.*
-import se.lu.nateko.cp.meta.services.sparql.magic.index.{IndexData, emptyBitmap}
+import se.lu.nateko.cp.meta.services.sparql.index.Filter.*
+import se.lu.nateko.cp.meta.services.sparql.index.Property.*
+import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData
+import se.lu.nateko.cp.meta.services.sparql.magic.index.IndexData.emptyBitmap
 import se.lu.nateko.cp.meta.services.{CpVocab, MetadataException}
 
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
-class Filtering(data: IndexData, geo: Future[GeoIndex]) {
+private[sparql] class Filtering(data: IndexData, geo: Future[GeoIndex]) {
 	import data.{objs, idLookup}
 
 	def apply(filter: Filter): Option[ImmutableRoaringBitmap] = filter match {

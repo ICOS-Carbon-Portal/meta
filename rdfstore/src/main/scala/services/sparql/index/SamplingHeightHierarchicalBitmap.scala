@@ -9,10 +9,10 @@ import scala.collection.IndexedSeq
  * Factory for HierarchivalBitmap[Float] suitable for representing air/water sampling heights
  * between -3000 and 3000 with precision of 0.001. Assumes limited number of discrete heights.
 */
-object SamplingHeightHierarchicalBitmap{
+private[sparql] object SamplingHeightHierarchicalBitmap{
 	import HierarchicalBitmap.*
 
-	val SpilloverThreshold = 513
+	private val SpilloverThreshold = 513
 
 	def getCoordinate(key: Float, depth: Int): Coord = if(depth <= 0 || depth > 3) 0 else {
 		Math.signum(key).toInt * (

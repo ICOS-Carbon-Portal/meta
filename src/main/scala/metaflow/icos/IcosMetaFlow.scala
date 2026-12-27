@@ -26,7 +26,7 @@ object IcosMetaFlow:
 				"Configuration problem! OTC metadata-entry instance server is supposed to be a notifying one."
 			)
 
-		val sparql = Rdf4jSparqlRunner(db.vanillaRepo)
+		val sparql = Rdf4jSparqlRunner(db.metaflowRepo)
 
 		val diff = StateDiffApplier(db, flowConf)
 

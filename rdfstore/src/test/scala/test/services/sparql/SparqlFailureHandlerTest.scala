@@ -1,4 +1,4 @@
-package se.lu.nateko.cp.meta.test.services.sparql
+package se.lu.nateko.cp.meta.services.sparql
 
 import akka.NotUsed
 import akka.actor.ActorSystem
@@ -68,3 +68,29 @@ class SparqlFailureHandlerTest extends AsyncFunSpec with BeforeAndAfterAll{
 				assert(allBytes.utf8String.contains(msg))
 
 }
+
+class SparqlPeekLifecycleTest extends org.scalatest.funsuite.AnyFunSuite with BeforeAndAfterAll:
+	import akka.stream.testkit.scaladsl.StreamTestKit
+	import scala.concurrent.Await
+	import scala.concurrent.duration.*
+
+	private given system: ActorSystem = ActorSystem("SparqlPeekLifecycleTest")
+	private given Materializer = Materializer(system)
+	import system.dispatcher
+
+	override protected def afterAll(): Unit =
+		system.terminate()
+
+	private def checkResponse(source: Source[ByteString, NotUsed], status: StatusCode): Unit =
+		StreamTestKit.assertAllStagesStopped {
+			val response = HttpResponse(entity = HttpEntity(ContentTypes.`application/octet-stream`, source))
+			val result = Await.result(SparqlRoute.handleSparqlFailures(response), 5.seconds)
+			Await.result(result.entity.dataBytes.runWith(Sink.ignore), 5.seconds)
+			assert(result.status == status)
+		}
+
+	test("a short SPARQL response releases the peek stream"):
+		checkResponse(Source.single(ByteString("result")), StatusCodes.OK)
+
+	test("a SPARQL failure before the fourth chunk releases the peek stream"):
+		checkResponse(Source.failed(new RuntimeException("failed")), StatusCodes.InternalServerError)

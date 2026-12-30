@@ -26,7 +26,7 @@ lazy val metaCore = (project in file("core"))
 			"io.spray"              %% "spray-json"                         % "1.3.6",
 			"eu.icoscp"             %% "envri"                              % "0.1.0",
 			"se.lu.nateko.cp"       %% "doi-core"                           % "0.5.0",
-			"se.lu.nateko.cp"       %% "cpauth-core"                        % "0.10.1",
+			"se.lu.nateko.cp"       %% "cpauth-core"                        % "0.11.0",
 			"org.roaringbitmap"      % "RoaringBitmap"                      % "0.9.45",
 			"org.scalatest"         %% "scalatest"                          % "3.2.11" % "test",
 			"org.scalacheck"        %% "scalacheck"                         % "1.18.1" % "test"
@@ -130,9 +130,6 @@ lazy val meta = (project in file("."))
 		excludeDependencies ++= Seq(
 			ExclusionRule("com.github.jsonld-java", "jsonld-java"),
 			ExclusionRule("jakarta.activation", "jakarta.activation-api"),
-			// views-core and cpauth-core still bring in Twirl 1, which has the same classes as Twirl 2.
-			// Remove this when upgrading to cpauth-core 0.11.0 and views-core 0.9.0, which use Twirl 2.
-			ExclusionRule("com.typesafe.play", "twirl-api_3"),
 		),
 
 		libraryDependencies ++= Seq(
@@ -160,7 +157,7 @@ lazy val meta = (project in file("."))
 			"net.sourceforge.owlapi" % "owlapi-parsers"                     % owlApiVersion,
 			"com.sun.mail"           % "jakarta.mail"                       % "1.6.7",
 			"com.esotericsoftware"   % "kryo"                               % "5.6.0",
-			"se.lu.nateko.cp"       %% "views-core"                         % "0.8.5",
+			"se.lu.nateko.cp"       %% "views-core"                         % "0.9.0",
 			"se.lu.nateko.cp"       %% "doi-core"                           % "0.5.0",
 			"com.github.workingDog" %% "scalakml"                           % "1.5"           % "test" exclude("org.scala-lang.modules", "scala-xml_2.13") cross CrossVersion.for3Use2_13,
 			"com.typesafe.akka"     %% "akka-http-testkit"                  % akkaHttpVersion % "test" excludeAll("io.spray") cross CrossVersion.for3Use2_13,
@@ -282,6 +279,5 @@ lazy val tools = (project in file("tools"))
 		excludeDependencies ++= Seq(
 			ExclusionRule("com.github.jsonld-java", "jsonld-java"),
 			ExclusionRule("jakarta.activation", "jakarta.activation-api"),
-			ExclusionRule("com.typesafe.play", "twirl-api_3"), // see the meta project
 		)
 	)

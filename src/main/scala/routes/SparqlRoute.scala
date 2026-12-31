@@ -13,8 +13,8 @@ import akka.http.scaladsl.server.Directives.*
 import akka.http.scaladsl.server.RouteResult.{Complete, Rejected}
 import akka.http.scaladsl.server.directives.CachingDirectives.*
 import akka.http.scaladsl.server.{Directive, Directive0, Directive1, RejectionHandler, RequestContext, Route, RouteResult}
-import akka.stream.scaladsl.{Broadcast, Flow, GraphDSL, Keep, Sink, SinkQueueWithCancel, Source}
-import akka.stream.{Attributes, FlowShape, Inlet, Materializer, Outlet, SinkShape}
+import akka.stream.scaladsl.{Flow, Sink, Source}
+import akka.stream.{Attributes, FlowShape, Inlet, Materializer, Outlet}
 import akka.stream.stage.{GraphStage, GraphStageLogic, InHandler, OutHandler}
 import akka.util.{ByteString, ByteStringBuilder}
 import se.lu.nateko.cp.meta.SparqlServerConfig
@@ -111,48 +111,19 @@ object SparqlRoute:
 	def handleSparqlFailures(resp: HttpResponse)(
 			using mat: Materializer, exe: ExecutionContext
 	): Future[HttpResponse] =
-		val peekN = 4
-		val (headFut, tailQueue) = resp.entity.dataBytes.toMat(sparqlPeekSink(peekN))(Keep.right).run()
-
-		headFut
-			.map: head =>
-				val data = if head.size < peekN then {
-					// Sink.queue keeps its terminal signal until pulled or cancelled.
-					tailQueue.cancel()
-					Source(head)
-				} else Source(head).concat(
-					Source.unfoldResourceAsync(
-						() =>
-							Future.successful(tailQueue),
-						_.pull(),
-						q =>
-							q.cancel()
-							Future.successful(akka.Done)
-					)
-				).recover{
+		resp.entity.dataBytes
+			.prefixAndTail(4)
+			.runWith(Sink.head)
+			.map: (head, tail) =>
+				val data = Source(head).concat(tail).recover:
 					case err =>
-						ByteString.apply("\n" + err.getMessage + "\n" + getStackTrace(err), StandardCharsets.UTF_8)
-				}
+						ByteString("\n" + err.getMessage + "\n" + getStackTrace(err), StandardCharsets.UTF_8)
 				resp.withEntity(HttpEntity(resp.entity.contentType, data))
 			.recover:
 				case _: CancellationException =>
-					tailQueue.cancel()
 					HttpResponse(StatusCodes.BadRequest, entity = "SPARQL execution timeout")
 				case err: Throwable =>
-					tailQueue.cancel()
 					HttpResponse(StatusCodes.InternalServerError, entity = err.getMessage + "\n" + getStackTrace(err))
-
-
-	private def sparqlPeekSink(n: Int): Sink[ByteString, (Future[Seq[ByteString]], SinkQueueWithCancel[ByteString])] =
-		val peek = Flow[ByteString].take(n).toMat(Sink.seq)(Keep.right)
-		val tail = Flow[ByteString].drop(n).toMat(Sink.queue())(Keep.right)
-		Sink.fromGraph(GraphDSL.createGraph(peek, tail)(Keep.both){implicit b => (s1, s2) =>
-			import GraphDSL.Implicits._
-			val fork = b.add(Broadcast[ByteString](2, eagerCancel = false))
-			fork.out(0) ~> s1
-			fork.out(1) ~> s2
-			SinkShape(fork.in)
-		})
 
 end SparqlRoute
 

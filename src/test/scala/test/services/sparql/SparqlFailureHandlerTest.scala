@@ -54,8 +54,14 @@ class SparqlFailureHandlerTest extends AsyncFunSpec with BeforeAndAfterAll{
 			val source = getFailureSource(2, new CancellationException())
 			assertStatusCode(source, StatusCodes.BadRequest)
 
-		it("Sending stream without error results in a 200"):
-			assertStatusCode(makeGoodSource(4), StatusCodes.OK)
+		for chunks <- Seq(0, 3, 4, 5) do
+			it(s"preserves the full response body for $chunks chunks"):
+				for
+					response <- handleErrors(makeGoodSource(chunks))
+					body <- response.entity.dataBytes.runFold(ByteString.empty)(_ ++ _)
+				yield
+					assert(response.status === StatusCodes.OK)
+					assert(body.utf8String === (1 to chunks).map(i => s"chunk $i, ").mkString)
 
 		it("Sending stream with an error after many elements is handled by appending the error report at the end of the stream"):
 			val msg = "### special message ###"

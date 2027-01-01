@@ -8,6 +8,7 @@ import akka.stream.scaladsl.{Keep, Sink, Source}
 import akka.util.ByteString
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funspec.AsyncFunSpec
+import org.scalatest.funsuite.AnyFunSuite
 import se.lu.nateko.cp.meta.routes.SparqlRoute
 
 import java.util.concurrent.CancellationException
@@ -75,7 +76,7 @@ class SparqlFailureHandlerTest extends AsyncFunSpec with BeforeAndAfterAll{
 
 }
 
-class SparqlPeekLifecycleTest extends org.scalatest.funsuite.AnyFunSuite with BeforeAndAfterAll:
+class SparqlPeekLifecycleTest extends AnyFunSuite with BeforeAndAfterAll:
 	import akka.stream.testkit.scaladsl.StreamTestKit
 	import scala.concurrent.Await
 	import scala.concurrent.duration.*

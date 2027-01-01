@@ -25,8 +25,8 @@ lazy val metaCore = (project in file("core"))
 		libraryDependencies ++= Seq(
 			"io.spray"              %% "spray-json"                         % "1.3.6",
 			"eu.icoscp"             %% "envri"                              % "0.1.0",
-			"se.lu.nateko.cp"       %% "doi-core"                           % "0.4.5",
-			"se.lu.nateko.cp"       %% "cpauth-core"                        % "0.10.1",
+			"se.lu.nateko.cp"       %% "doi-core"                           % "0.5.0",
+			"se.lu.nateko.cp"       %% "cpauth-core"                        % "0.11.0",
 			"org.roaringbitmap"      % "RoaringBitmap"                      % "0.9.45",
 			"org.scalatest"         %% "scalatest"                          % "3.2.11" % "test",
 			"org.scalacheck"        %% "scalacheck"                         % "1.18.1" % "test"
@@ -112,7 +112,12 @@ lazy val meta = (project in file("."))
 	.settings(
 		name := "meta",
 		version := "0.11.0",
-		scalacOptions ++= (commonScalacOptions ++ Seq("-Wconf:src=.*(html|xml):s")),
+		scalacOptions ++= (commonScalacOptions ++ Seq(
+			"-Wconf:src=.*(html|xml):s",
+			// Twirl 2 brings in scala-library 2.13.16, which deprecates AnyRefMap. The SPARQL index uses it
+			// and serializes it with Kryo, so replacing it would change the format of the index on disk.
+			"-Wconf:cat=deprecation&msg=AnyRefMap:s",
+		)),
 
 		// rdf-common and rdfstore are compiled as part of meta until they become sbt projects of their own
 		Compile / unmanagedSourceDirectories ++= Seq("rdf-common", "rdfstore").flatMap{dir =>
@@ -152,8 +157,8 @@ lazy val meta = (project in file("."))
 			"net.sourceforge.owlapi" % "owlapi-parsers"                     % owlApiVersion,
 			"com.sun.mail"           % "jakarta.mail"                       % "1.6.7",
 			"com.esotericsoftware"   % "kryo"                               % "5.6.0",
-			"se.lu.nateko.cp"       %% "views-core"                         % "0.8.5",
-			"se.lu.nateko.cp"       %% "doi-core"                           % "0.4.5",
+			"se.lu.nateko.cp"       %% "views-core"                         % "0.9.0",
+			"se.lu.nateko.cp"       %% "doi-core"                           % "0.5.0",
 			"com.github.workingDog" %% "scalakml"                           % "1.5"           % "test" exclude("org.scala-lang.modules", "scala-xml_2.13") cross CrossVersion.for3Use2_13,
 			"com.typesafe.akka"     %% "akka-http-testkit"                  % akkaHttpVersion % "test" excludeAll("io.spray") cross CrossVersion.for3Use2_13,
 			"com.typesafe.akka"     %% "akka-stream-testkit"                % akkaVersion     % "test" cross CrossVersion.for3Use2_13,
@@ -238,13 +243,15 @@ lazy val uploadgui = (project in file("uploadgui"))
 		scalacOptions ++= commonScalacOptions,
 
 		scalaJSUseMainModuleInitializer := true,
+		// Off by default since Scala.js 1.21 (and deprecated), but without it the production JS is three times larger
+		Compile / fullLinkJS / scalaJSLinkerConfig ~= (_.withClosureCompiler(true)),
 
 		libraryDependencies ++= Seq(
 			"org.scala-js"      %%% "scalajs-dom"       % "2.8.0",
 			"eu.icoscp"         %%% "envri"             % "0.1.0",
 			"io.github.cquiroz" %%% "scala-java-time"   % "2.3.0",
 			"com.typesafe.play" %%% "play-json"         % "2.10.0-RC7",
-			"se.lu.nateko.cp"   %%% "doi-common"        % "0.4.2",
+			"se.lu.nateko.cp"   %%% "doi-common"        % "0.5.0",
 			"org.scalatest"     %%% "scalatest"         % "3.2.11" % "test",
 			"org.scalacheck"    %%% "scalacheck"        % "1.18.0" % "test"
 		),

@@ -4,7 +4,7 @@ import akka.actor.ActorSystem
 import akka.event.Logging
 import akka.http.scaladsl.Http
 import akka.stream.Materializer
-import io.sentry.Sentry
+import io.sentry.{Sentry, SentryOptions}
 import se.lu.nateko.cp.cpauth.core.ConfigLoader.appConfig
 import se.lu.nateko.cp.meta.core.data.EnvriConfigs
 import se.lu.nateko.cp.meta.metaflow.MetaFlow
@@ -81,6 +81,10 @@ object Main extends App with CpmetaJsonProtocol{
 
 private def initSentry(config: CpmetaConfig): Unit =
 	config.sentry match {
-		case Some(conf) => Sentry.init(conf.dsn)
+		case Some(conf) =>
+			val options = SentryOptions()
+			options.setDsn(conf.dsn)
+			conf.environment.foreach(options.setEnvironment)
+			Sentry.init(options)
 		case None => ()
 	}

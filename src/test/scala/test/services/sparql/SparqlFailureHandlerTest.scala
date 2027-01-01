@@ -8,6 +8,7 @@ import akka.stream.scaladsl.{Keep, Sink, Source}
 import akka.util.ByteString
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funspec.AsyncFunSpec
+import org.scalatest.funsuite.AnyFunSuite
 import se.lu.nateko.cp.meta.routes.SparqlRoute
 
 import java.util.concurrent.CancellationException
@@ -54,8 +55,14 @@ class SparqlFailureHandlerTest extends AsyncFunSpec with BeforeAndAfterAll{
 			val source = getFailureSource(2, new CancellationException())
 			assertStatusCode(source, StatusCodes.BadRequest)
 
-		it("Sending stream without error results in a 200"):
-			assertStatusCode(makeGoodSource(4), StatusCodes.OK)
+		for chunks <- Seq(0, 3, 4, 5) do
+			it(s"preserves the full response body for $chunks chunks"):
+				for
+					response <- handleErrors(makeGoodSource(chunks))
+					body <- response.entity.dataBytes.runFold(ByteString.empty)(_ ++ _)
+				yield
+					assert(response.status === StatusCodes.OK)
+					assert(body.utf8String === (1 to chunks).map(i => s"chunk $i, ").mkString)
 
 		it("Sending stream with an error after many elements is handled by appending the error report at the end of the stream"):
 			val msg = "### special message ###"
@@ -68,3 +75,29 @@ class SparqlFailureHandlerTest extends AsyncFunSpec with BeforeAndAfterAll{
 				assert(allBytes.utf8String.contains(msg))
 
 }
+
+class SparqlPeekLifecycleTest extends AnyFunSuite with BeforeAndAfterAll:
+	import akka.stream.testkit.scaladsl.StreamTestKit
+	import scala.concurrent.Await
+	import scala.concurrent.duration.*
+
+	private given system: ActorSystem = ActorSystem("SparqlPeekLifecycleTest")
+	private given Materializer = Materializer(system)
+	import system.dispatcher
+
+	override protected def afterAll(): Unit =
+		system.terminate()
+
+	private def checkResponse(source: Source[ByteString, NotUsed], status: StatusCode): Unit =
+		StreamTestKit.assertAllStagesStopped {
+			val response = HttpResponse(entity = HttpEntity(ContentTypes.`application/octet-stream`, source))
+			val result = Await.result(SparqlRoute.handleSparqlFailures(response), 5.seconds)
+			Await.result(result.entity.dataBytes.runWith(Sink.ignore), 5.seconds)
+			assert(result.status == status)
+		}
+
+	test("a short SPARQL response releases the peek stream"):
+		checkResponse(Source.single(ByteString("result")), StatusCodes.OK)
+
+	test("a SPARQL failure before the fourth chunk releases the peek stream"):
+		checkResponse(Source.failed(new RuntimeException("failed")), StatusCodes.InternalServerError)
